@@ -9,6 +9,10 @@
  * - POST   /api/v1/groups/:groupId/join-code  new code (revokes the old one; admin only)
  * - DELETE /api/v1/groups/:groupId/join-code  revoke the active code (admin only)
  * - DELETE /api/v1/groups/:groupId/members/:me leave the group (T-35; status becomes 'left')
+ * - PATCH  /api/v1/groups/:groupId            rename / description (T-59; admin only)
+ * - PATCH  /api/v1/groups/:groupId/members/:userId  make or remove a co-admin (T-59; admin only)
+ * - POST   /api/v1/groups/:groupId/archive    archive, history kept (T-59; admin only)
+ * - DELETE /api/v1/groups/:groupId            delete an empty group (T-59; admin only)
  *
  * The backend sends camelCase; snake_case fallbacks are kept, matching balancesApi.ts.
  */
@@ -19,6 +23,7 @@ import type {
   GroupDetail,
   GroupMember,
   GroupSummary,
+  GroupUpdateInput,
   JoinCode,
 } from '../types';
 
@@ -123,4 +128,36 @@ export async function leaveGroup(groupId: string, currentUserId: string): Promis
   await fastApiClient.delete<void>(
     `/api/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(currentUserId)}`
   );
+}
+
+function groupPath(groupId: string): string {
+  return `/api/v1/groups/${encodeURIComponent(groupId)}`;
+}
+
+/** Rename or change the description (T-59 / US-21). Send only changed fields. */
+export async function updateGroup(groupId: string, input: GroupUpdateInput): Promise<GroupDetail> {
+  return mapGroupDetail(await fastApiClient.patch<Raw>(groupPath(groupId), input));
+}
+
+/** Make a member a co-admin ('admin') or back to 'member' (T-59 / US-21). */
+export async function changeMemberRole(
+  groupId: string,
+  userId: string,
+  role: 'admin' | 'member'
+): Promise<GroupDetail> {
+  const raw = await fastApiClient.patch<Raw>(
+    `${groupPath(groupId)}/members/${encodeURIComponent(userId)}`,
+    { role }
+  );
+  return mapGroupDetail(raw);
+}
+
+/** Archive: hidden from everyone's list, history kept (T-59 / US-21). */
+export async function archiveGroup(groupId: string): Promise<void> {
+  await fastApiClient.post<Raw>(`${groupPath(groupId)}/archive`);
+}
+
+/** Delete a group with no expenses or settlements (T-59 / US-21). */
+export async function deleteGroup(groupId: string): Promise<void> {
+  await fastApiClient.delete<void>(groupPath(groupId));
 }

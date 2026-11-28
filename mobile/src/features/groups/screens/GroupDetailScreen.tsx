@@ -1,6 +1,7 @@
 /**
  * Group screen (T-29 / US-17): group info, invite card for admins, member list,
- * a link to the group's balances (T-33), Add group expense (T-31) and Leave group (T-35).
+ * a link to the group's balances (T-33), Add group expense (T-31), Leave group (T-35)
+ * and group settings (T-59).
  */
 
 import React from 'react';
@@ -27,7 +28,7 @@ export function GroupDetailScreen({ groupId }: GroupDetailScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { user } = useAuth();
-  const { group, isLoading, isRefreshing, error, refresh, retry } = useGroupDetail(groupId);
+  const { group, isLoading, isRefreshing, error, refresh, retry } = useGroupDetail(groupId, { reloadOnFocus: true });
 
   const shell = [
     styles.root,
@@ -69,6 +70,9 @@ export function GroupDetailScreen({ groupId }: GroupDetailScreenProps) {
       pathname: '/group-balances',
       params: { groupId: group.id, groupName: group.name },
     } as Href);
+  const isAdmin = isAdminRole(group.currentUserRole);
+  const openSettings = () =>
+    router.push({ pathname: '/groups/settings', params: { groupId: group.id } } as Href);
 
   const header = (
     <View style={{ gap: theme.spacing.md, marginBottom: theme.spacing.sm }}>
@@ -81,7 +85,7 @@ export function GroupDetailScreen({ groupId }: GroupDetailScreenProps) {
           {group.description}
         </AppText>
       ) : null}
-      {isAdminRole(group.currentUserRole) ? (
+      {isAdmin ? (
         <InviteCodeCard groupId={group.id} groupName={group.name} />
       ) : (
         <AppText variant="small" color="textSecondary">
@@ -90,6 +94,13 @@ export function GroupDetailScreen({ groupId }: GroupDetailScreenProps) {
       )}
       <Button label="Add group expense" fullWidth onPress={openAddExpense} />
       <Button label="View balances" variant="secondary" fullWidth onPress={openBalances} />
+      <Button
+        label={isAdmin ? 'Group settings' : 'Group details and roles'}
+        variant="outline"
+        fullWidth
+        accessibilityHint={isAdmin ? 'Rename the group, manage co-admins, archive or delete' : undefined}
+        onPress={openSettings}
+      />
       <AppText variant="bodyStrong" accessibilityRole="header" style={{ marginTop: theme.spacing.sm }}>
         {`Members (${group.members.length})`}
       </AppText>

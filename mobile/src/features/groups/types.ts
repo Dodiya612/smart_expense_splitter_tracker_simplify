@@ -47,6 +47,12 @@ export interface JoinCode {
   expiresAt: string;
 }
 
+/** PATCH /groups/:id body (T-59): only the fields that changed. */
+export interface GroupUpdateInput {
+  name?: string;
+  description?: string;
+}
+
 export interface CreateGroupInput {
   name: string;
   description?: string;
