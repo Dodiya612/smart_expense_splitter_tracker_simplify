@@ -35,7 +35,8 @@ from app.core.database import Base
 
 # Every kind maps to a real operation in the app. Keep in sync with the CHECK
 # constraints created by alembic/versions/011_create_notifications.py (and updated by
-# 014_password_change.py, 015_recurring_expenses.py and 016_budgets.py).
+# 014_password_change.py, 015_recurring_expenses.py, 016_budgets.py and
+# 018_group_settings_kinds.py).
 NOTIFICATION_KINDS: tuple[str, ...] = (
     "group_expense_created",
     "group_expense_updated",
@@ -55,6 +56,11 @@ NOTIFICATION_KINDS: tuple[str, ...] = (
     # T-48 budget thresholds (80% and 100%). Added by alembic/versions/016_budgets.py.
     "budget_warning",
     "budget_exceeded",
+    # T-59 group settings. Added by alembic/versions/018_group_settings_kinds.py.
+    "group_updated",
+    "member_role_changed",
+    "group_archived",
+    "group_deleted",
 )
 
 # Kinds a user may never switch off; the preference API and emit() both honour this set.

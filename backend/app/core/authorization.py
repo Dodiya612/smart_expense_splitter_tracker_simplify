@@ -404,3 +404,55 @@ class GroupPolicy:
                     "message": "Group not found.",
                 },
             )
+
+    @staticmethod
+    def authorize_admin_or_404(
+        current_user: User,
+        group_id: uuid.UUID,
+        member_user_ids: Sequence[uuid.UUID] | Set[uuid.UUID],
+        admin_user_ids: Sequence[uuid.UUID] | Set[uuid.UUID],
+    ) -> None:
+        """
+        Group settings (US-21): strangers get the same 404 GROUP_NOT_FOUND as a missing
+        group; active members who are not admins get 403 INSUFFICIENT_PERMISSIONS.
+        """
+        GroupPolicy.authorize_member_or_404(current_user, group_id, member_user_ids)
+        if current_user.id not in admin_user_ids:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail={
+                    "code": "INSUFFICIENT_PERMISSIONS",
+                    "message": "Only group admins can change group settings.",
+                },
+            )
+
+    @staticmethod
+    def authorize_role_change(
+        owner_id: uuid.UUID,
+        target_user_id: uuid.UUID,
+        new_role: str,
+        admin_user_ids: Sequence[uuid.UUID] | Set[uuid.UUID],
+    ) -> None:
+        """
+        Role rules (US-21): the owner (groups.created_by) is never demoted, and a change
+        may never leave the group without an admin.
+        """
+        if new_role != GroupRole.MEMBER.value:
+            return
+        if target_user_id == owner_id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail={
+                    "code": "CANNOT_DEMOTE_OWNER",
+                    "message": "The group owner is always an admin and cannot be demoted.",
+                },
+            )
+        remaining = set(admin_user_ids) - {target_user_id}
+        if not remaining:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "LAST_ADMIN",
+                    "message": "A group must always have at least one admin. Promote someone else first.",
+                },
+            )

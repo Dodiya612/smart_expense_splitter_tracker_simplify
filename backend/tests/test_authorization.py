@@ -541,6 +541,10 @@ async def test_stranger_unauthenticated_requests_all_protected_endpoints(client_
         ("GET", f"/api/v1/groups/{random_uuid}/balances/simplified", None),
         ("GET", f"/api/v1/groups/{random_uuid}/settlements", None),
         ("POST", f"/api/v1/groups/{random_uuid}/settlements", None),
+        ("PATCH", f"/api/v1/groups/{random_uuid}", {"name": "Renamed"}),
+        ("POST", f"/api/v1/groups/{random_uuid}/archive", None),
+        ("DELETE", f"/api/v1/groups/{random_uuid}", None),
+        ("PATCH", f"/api/v1/groups/{random_uuid}/members/{random_uuid}", {"role": "admin"}),
         ("GET", "/api/v1/analytics/summary", None),
         ("GET", "/api/v1/analytics/trends", None),
         ("GET", "/api/v1/analytics/categories", None),
@@ -596,6 +600,10 @@ async def test_stranger_invalid_token_rejected_all_protected_endpoints(client_au
         ("GET", f"/api/v1/groups/{random_uuid}/balances/simplified"),
         ("GET", f"/api/v1/groups/{random_uuid}/settlements"),
         ("POST", f"/api/v1/groups/{random_uuid}/settlements"),
+        ("PATCH", f"/api/v1/groups/{random_uuid}"),
+        ("POST", f"/api/v1/groups/{random_uuid}/archive"),
+        ("DELETE", f"/api/v1/groups/{random_uuid}"),
+        ("PATCH", f"/api/v1/groups/{random_uuid}/members/{random_uuid}"),
         ("GET", "/api/v1/analytics/summary"),
         ("GET", "/api/v1/analytics/trends"),
         ("GET", "/api/v1/analytics/categories"),
@@ -646,6 +654,10 @@ async def test_stranger_expired_token_rejected_all_protected_endpoints(client_au
         ("GET", f"/api/v1/groups/{random_uuid}/balances/simplified"),
         ("GET", f"/api/v1/groups/{random_uuid}/settlements"),
         ("POST", f"/api/v1/groups/{random_uuid}/settlements"),
+        ("PATCH", f"/api/v1/groups/{random_uuid}"),
+        ("POST", f"/api/v1/groups/{random_uuid}/archive"),
+        ("DELETE", f"/api/v1/groups/{random_uuid}"),
+        ("PATCH", f"/api/v1/groups/{random_uuid}/members/{random_uuid}"),
         ("GET", "/api/v1/analytics/summary"),
         ("GET", "/api/v1/analytics/trends"),
         ("GET", "/api/v1/analytics/categories"),
@@ -1574,6 +1586,52 @@ def test_group_member_or_404_hides_group_from_stranger(user_a, user_b, user_c):
         GroupPolicy.authorize_member_or_404(user_c, group_id, group_members)
     assert exc_stranger.value.status_code == 404
     assert exc_stranger.value.detail == {"code": "GROUP_NOT_FOUND", "message": "Group not found."}
+
+
+def test_group_settings_admin_or_404(user_a, user_b, user_c):
+    """
+    US-21 (T-59): group settings (rename, roles, archive, delete).
+    - Admin (User A) passes.
+    - Member (User B) gets HTTP 403 INSUFFICIENT_PERMISSIONS.
+    - Stranger (User C) gets HTTP 404 GROUP_NOT_FOUND, so the group's existence is not leaked.
+    HTTP-level coverage: tests/test_group_settings_pg.py.
+    """
+    group_id = uuid.uuid4()
+    members = {user_a.id, user_b.id}
+    admins = {user_a.id}
+
+    GroupPolicy.authorize_admin_or_404(user_a, group_id, members, admins)
+
+    with pytest.raises(Exception) as exc_member:
+        GroupPolicy.authorize_admin_or_404(user_b, group_id, members, admins)
+    assert exc_member.value.status_code == 403
+    assert exc_member.value.detail["code"] == "INSUFFICIENT_PERMISSIONS"
+
+    with pytest.raises(Exception) as exc_stranger:
+        GroupPolicy.authorize_admin_or_404(user_c, group_id, members, admins)
+    assert exc_stranger.value.status_code == 404
+    assert exc_stranger.value.detail["code"] == "GROUP_NOT_FOUND"
+
+
+def test_group_role_change_keeps_owner_and_one_admin(user_a, user_b, user_c):
+    """
+    US-21 (T-59): the owner is never demoted and at least one admin always remains.
+    """
+    owner, co_admin, member = user_a.id, user_b.id, user_c.id
+
+    # Promotions are always allowed by this rule; demoting a co-admin is fine while another admin remains.
+    GroupPolicy.authorize_role_change(owner, member, GroupRole.ADMIN.value, {owner})
+    GroupPolicy.authorize_role_change(owner, co_admin, GroupRole.MEMBER.value, {owner, co_admin})
+
+    with pytest.raises(Exception) as exc_owner:
+        GroupPolicy.authorize_role_change(owner, owner, GroupRole.MEMBER.value, {owner, co_admin})
+    assert exc_owner.value.status_code == 400
+    assert exc_owner.value.detail["code"] == "CANNOT_DEMOTE_OWNER"
+
+    with pytest.raises(Exception) as exc_last:
+        GroupPolicy.authorize_role_change(owner, co_admin, GroupRole.MEMBER.value, {co_admin})
+    assert exc_last.value.status_code == 409
+    assert exc_last.value.detail["code"] == "LAST_ADMIN"
 
 
 @pytest.mark.anyio

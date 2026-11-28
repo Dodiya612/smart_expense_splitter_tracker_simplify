@@ -15,10 +15,12 @@ from app.schemas.group import (
     GroupCreateRequest,
     GroupListItemResponse,
     GroupResponse,
+    GroupUpdateRequest,
     InvitationResponse,
     JoinCodeResponse,
     JoinGroupRequest,
     JoinGroupResponse,
+    MemberRoleUpdateRequest,
 )
 from app.schemas.settlement import (
     GroupBalancesResponse,
@@ -131,6 +133,54 @@ async def get_group(
     return await group_service.get_group_details(db, group_id, current_user)
 
 
+@router.patch(
+    "/{group_id}",
+    response_model=GroupResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Rename a group or change its description (admins only)",
+)
+async def update_group(
+    group_id: uuid.UUID,
+    payload: GroupUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Admins change the name and/or description; other members are notified (US-21)."""
+    return await group_service.update_group(db, group_id, payload, current_user)
+
+
+@router.post(
+    "/{group_id}/archive",
+    response_model=GroupResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Archive a group (admins only)",
+)
+async def archive_group(
+    group_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Hides the group from every list while keeping all of its history (US-21)."""
+    return await group_service.archive_group(db, group_id, current_user)
+
+
+@router.delete(
+    "/{group_id}",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a group without history (admins only)",
+)
+async def delete_group(
+    group_id: uuid.UUID,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Deletes a group that has no expenses, settlements or recurring rules.
+    409 GROUP_HAS_UNSETTLED_BALANCES or GROUP_HAS_HISTORY otherwise: archive it instead.
+    """
+    await group_service.delete_group(db, group_id, current_user)
+
+
 @router.post(
     "/{group_id}/join-code",
     response_model=JoinCodeResponse,
@@ -216,6 +266,26 @@ async def remove_member(
     Both are soft changes, so financial history is preserved.
     """
     await group_service.remove_member(db, group_id, user_id, current_user)
+
+
+@router.patch(
+    "/{group_id}/members/{user_id}",
+    response_model=GroupResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Promote a member to co-admin or demote a co-admin (admins only)",
+)
+async def change_member_role(
+    group_id: uuid.UUID,
+    user_id: uuid.UUID,
+    payload: MemberRoleUpdateRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    The owner is never demoted and at least one admin always remains (400 / 409).
+    Asking for the role the member already has changes nothing and returns 200.
+    """
+    return await group_service.change_member_role(db, group_id, user_id, payload.role, current_user)
 
 
 @router.post(

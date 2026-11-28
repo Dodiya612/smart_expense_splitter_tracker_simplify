@@ -1,18 +1,21 @@
 import hashlib
+import json
 import logging
 import secrets
 import string
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import List, Optional, Tuple
+from collections.abc import Awaitable
+from typing import Any, List, Optional, Tuple
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import delete, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.core.authorization import GroupPolicy
+from app.models.expense import AuditEvent, Expense
 from app.models.group import (
     Group,
     GroupInvitation,
@@ -21,6 +24,8 @@ from app.models.group import (
     GroupMemberStatus,
     InvitationStatus,
 )
+from app.models.recurring import RecurringRule
+from app.models.settlement import Settlement
 from app.models.user import User
 from app.services.notifications import current_member_roles, notify_group_members, notify_users
 from app.schemas.group import (
@@ -898,3 +903,209 @@ async def decline_invitation(
     except Exception:  # noqa: BLE001 - the decline is already committed
         logger.exception("Decline notification failed after commit; decline kept.")
 
+
+# ==============================================================================
+# Group settings (US-21 / T-59): rename, roles, archive, delete
+# ==============================================================================
+
+
+def _admin_sets(group: Group) -> tuple[set[uuid.UUID], set[uuid.UUID]]:
+    active = {m.user_id for m in group.members if m.status == GroupMemberStatus.ACTIVE.value}
+    admins = {
+        m.user_id
+        for m in group.members
+        if m.status == GroupMemberStatus.ACTIVE.value and m.role == GroupMemberRole.ADMIN.value
+    }
+    return active, admins
+
+
+async def _load_group_for_admin(db: AsyncSession, group_id: uuid.UUID, user: User) -> Group:
+    """Strangers and unknown or archived groups -> 404; non-admin members -> 403."""
+    group = await get_group_or_404(db, group_id)
+    active, admins = _admin_sets(group)
+    GroupPolicy.authorize_admin_or_404(user, group.id, active, admins)
+    return group
+
+
+def _record_group_event(db: AsyncSession, actor: User, group_id: uuid.UUID, action: str, data: dict) -> None:
+    """Group history entry (shown by GET /groups/{id}/history), in the caller's transaction."""
+    db.add(
+        AuditEvent(
+            actor_id=actor.id,
+            entity_type="group",
+            entity_id=group_id,
+            action=action,
+            before_after=json.dumps(data),
+            created_at=utcnow(),
+        )
+    )
+
+
+async def _notify_after_commit(label: str, notice: Awaitable[Any]) -> None:
+    try:
+        await notice
+    except Exception:  # noqa: BLE001 - the change is already committed
+        logger.exception("%s notification failed after commit; change kept.", label)
+
+
+async def update_group(
+    db: AsyncSession,
+    group_id: uuid.UUID,
+    payload: GroupUpdateRequest,
+    current_user: User,
+) -> GroupResponse:
+    """Admin renames the group and/or changes its description (US-21)."""
+    group = await _load_group_for_admin(db, group_id, current_user)
+    fields = payload.model_fields_set
+    if not fields & {"name", "description"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "NO_CHANGES", "message": "Send a new name or description."},
+        )
+    if "name" in fields and payload.name is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "INVALID_NAME", "message": "Group name cannot be empty."},
+        )
+
+    before = {"name": group.name, "description": group.description}
+    new_name = payload.name if payload.name is not None else group.name
+    if "description" in fields:
+        new_description = (payload.description or "").strip() or None
+    else:
+        new_description = group.description
+    after = {"name": new_name, "description": new_description}
+    if after == before:
+        return format_group_response(group, current_user.id)
+
+    group.name = new_name
+    group.description = new_description
+    group.updated_at = utcnow()
+    _record_group_event(db, current_user, group.id, "group_updated", {"before": before, "after": after})
+    await db.commit()
+
+    notice = {**_group_payload(group, current_user), "old_name": before["name"]}
+    await _notify_after_commit("Group update", notify_group_members(
+        group, current_user.id, "group_updated", f"{group.id}:{group.updated_at.isoformat()}",
+        notice, db=db,
+    ))
+    return format_group_response(group, current_user.id)
+
+
+async def change_member_role(
+    db: AsyncSession,
+    group_id: uuid.UUID,
+    target_user_id: uuid.UUID,
+    new_role: GroupMemberRole,
+    current_user: User,
+) -> GroupResponse:
+    """Admin promotes a member to co-admin or demotes a co-admin (US-21).
+
+    The owner is never demoted and at least one admin always remains (GroupPolicy).
+    Asking for the role the member already has is a no-op 200 without a notification.
+    """
+    group = await _load_group_for_admin(db, group_id, current_user)
+    member = next(
+        (m for m in group.members if m.user_id == target_user_id and m.status == GroupMemberStatus.ACTIVE.value),
+        None,
+    )
+    if member is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail={"code": "MEMBER_NOT_FOUND", "message": "Member not found in this group."},
+        )
+    if member.role == new_role.value:
+        return format_group_response(group, current_user.id)
+
+    _, admins = _admin_sets(group)
+    GroupPolicy.authorize_role_change(group.created_by, target_user_id, new_role.value, admins)
+
+    old_role = member.role
+    member.role = new_role.value
+    member.updated_at = utcnow()
+    _record_group_event(db, current_user, group.id, "member_role_changed", {
+        "user_id": str(target_user_id), "before": {"role": old_role}, "after": {"role": new_role.value},
+    })
+    await db.commit()
+
+    target_name = member.user.name if member.user is not None else "A member"
+    base = {
+        **_group_payload(group, current_user),
+        "target_id": str(target_user_id),
+        "target_name": target_name,
+        "new_role": new_role.value,
+    }
+    ref = f"{group.id}:{target_user_id}:{member.updated_at.isoformat()}"
+
+    async def _send() -> None:
+        await notify_users(
+            [target_user_id], current_user.id, "member_role_changed", ref,
+            {**base, "you": True}, group_id=group.id,
+        )
+        await notify_group_members(
+            group, current_user.id, "member_role_changed", ref, base, exclude=[target_user_id], db=db,
+        )
+
+    await _notify_after_commit("Role change", _send())
+    return format_group_response(group, current_user.id)
+
+
+async def archive_group(db: AsyncSession, group_id: uuid.UUID, current_user: User) -> GroupResponse:
+    """Admin archives the group: it leaves every list, and all its records are kept (US-21)."""
+    group = await _load_group_for_admin(db, group_id, current_user)
+    now = utcnow()
+    group.archived_at = now
+    group.updated_at = now
+    _record_group_event(db, current_user, group.id, "group_archived", {"archived_at": now.isoformat()})
+    await db.commit()
+    await _notify_after_commit("Archive", notify_group_members(
+        group, current_user.id, "group_archived", str(group.id), _group_payload(group, current_user), db=db,
+    ))
+    return format_group_response(group, current_user.id)
+
+
+async def delete_group(db: AsyncSession, group_id: uuid.UUID, current_user: User) -> None:
+    """Admin deletes a group, but only one without history (US-21, agreed for T-59).
+
+    - Any unsettled balance: 409 GROUP_HAS_UNSETTLED_BALANCES (archive instead).
+    - Any expense (including deleted ones), settlement or recurring rule: 409
+      GROUP_HAS_HISTORY (archive instead), because deleting would cascade and remove
+      other members' records and spending history.
+    - Otherwise the group, its memberships and invitations are deleted.
+    """
+    from app.services import settlement_service  # local import: settlement_service imports this module
+
+    group = await _load_group_for_admin(db, group_id, current_user)
+    positions = await settlement_service.compute_net_positions(db, group.id)
+    if any(value != 0 for value in positions.values()):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={
+                "code": "GROUP_HAS_UNSETTLED_BALANCES",
+                "message": "This group still has unsettled balances, so it cannot be deleted. "
+                "Archive it instead to keep everyone's history.",
+            },
+        )
+    for model in (Expense, Settlement, RecurringRule):
+        found = await db.execute(select(model.id).where(model.group_id == group.id).limit(1))
+        if found.first() is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail={
+                    "code": "GROUP_HAS_HISTORY",
+                    "message": "This group has expenses or settlements, so it cannot be deleted. "
+                    "Archive it instead to keep everyone's history.",
+                },
+            )
+
+    roles = await current_member_roles(db, group)
+    recipients = [uid for uid in roles if uid != current_user.id]
+    notice = _group_payload(group, current_user)
+    notice.pop("group_id")  # the row would point at the deleted group
+    _record_group_event(db, current_user, group.id, "group_deleted", {"name": group.name})
+    await db.execute(delete(Group).where(Group.id == group.id))
+    await db.commit()
+    # No group_id on these notices: group notifications are deleted with the group.
+    await _notify_after_commit("Delete", notify_users(
+        recipients, current_user.id, "group_deleted", str(group.id), notice,
+    ))

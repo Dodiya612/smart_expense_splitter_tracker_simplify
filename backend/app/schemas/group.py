@@ -50,6 +50,12 @@ class GroupUpdateRequest(BaseSchema):
         return v
 
 
+class MemberRoleUpdateRequest(BaseSchema):
+    """Promote a member to co-admin ("admin") or demote a co-admin to "member" (US-21)."""
+
+    role: GroupMemberRole
+
+
 class GroupMemberResponse(BaseSchema):
     user_id: uuid.UUID
     name: str

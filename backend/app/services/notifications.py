@@ -67,6 +67,28 @@ def format_inr(amount_paise: Any) -> str:
     return f"₹{text}" if paise >= 0 else f"-₹{text}"
 
 
+GROUP_SETTINGS_KINDS = frozenset({"group_updated", "member_role_changed", "group_archived", "group_deleted"})
+
+
+def _render_group_settings(kind: str, payload: Dict[str, Any], actor: str, group: str, target: str) -> tuple[str, str]:
+    """Texts for group settings changes (US-21 / T-59)."""
+    if kind == "group_updated":
+        old_name = payload.get("old_name")
+        if old_name and old_name != group:
+            return f"{group} renamed", f"{actor} renamed {old_name} to {group}."
+        return f"{group} updated", f"{actor} updated the group details."
+    if kind == "member_role_changed":
+        promoted = payload.get("new_role") == "admin"
+        if payload.get("you"):
+            change = "made you a co-admin" if promoted else "changed your role to member"
+            return f"Your role in {group} changed", f"{actor} {change}."
+        change = f"made {target} a co-admin" if promoted else f"changed {target}'s role to member"
+        return f"Role changed in {group}", f"{actor} {change}."
+    if kind == "group_archived":
+        return f"{group} archived", f"{actor} archived {group}. Its history is kept."
+    return f"{group} deleted", f"{actor} deleted {group}."
+
+
 def render_notification(kind: str, payload: Dict[str, Any]) -> tuple[str, str]:
     """Build the display title and body for a notification from its payload."""
     actor = payload.get("actor_name") or "Someone"
@@ -131,6 +153,8 @@ def render_notification(kind: str, payload: Dict[str, Any]) -> tuple[str, str]:
         if kind == "budget_warning":
             return "Budget at 80%", f"You have used {percent or '80%'} of your {period} {scope}{figures}."
         return "Budget exceeded", f"You have used {percent or '100%'} of your {period} {scope}{figures}."
+    if kind in GROUP_SETTINGS_KINDS:
+        return _render_group_settings(kind, payload, actor, group, target)
     return "Notification", ""
 
 
