@@ -20,6 +20,19 @@ export function RecentExpensesCard({ expenses }: RecentExpensesCardProps) {
     router.push('/add-expense' as Href);
   };
 
+  // Full history lives in the (hidden) Expenses tab, so the tab bar stays visible there.
+  const handleSeeAllPress = () => {
+    router.push('/(tabs)/expenses' as Href);
+  };
+
+  // Same detail route and params the Expenses history screen uses.
+  const handleExpensePress = (expense: Expense) => {
+    router.push({
+      pathname: '/expense-detail',
+      params: { expense: JSON.stringify(expense) },
+    } as Href);
+  };
+
   const displayExpenses = expenses.slice(0, 3);
 
   return (
@@ -33,27 +46,47 @@ export function RecentExpensesCard({ expenses }: RecentExpensesCardProps) {
           </AppText>
         </View>
 
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Add expense"
-          accessibilityHint="Navigates to the Add Expense modal"
-          onPress={handleAddPress}
-          style={({ pressed }) => [
-            styles.addActionButton,
-            {
-              backgroundColor: theme.colors.surfaceMuted,
-              borderRadius: theme.radii.sm,
-              paddingHorizontal: theme.spacing.sm,
-              paddingVertical: theme.spacing.xs,
-              minHeight: theme.minTouchTarget,
-            },
-            pressed && { opacity: 0.75 },
-          ]}
-        >
-          <AppText variant="caption" color="textPrimary">
-            + Add
-          </AppText>
-        </Pressable>
+        <View style={[styles.titleRow, { gap: theme.spacing.xs }]}>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="See all expenses"
+            accessibilityHint="Opens your full expense history"
+            onPress={handleSeeAllPress}
+            style={({ pressed }) => [
+              styles.addActionButton,
+              {
+                paddingHorizontal: theme.spacing.sm,
+                minHeight: theme.minTouchTarget,
+              },
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <AppText variant="caption" color="info">
+              See all
+            </AppText>
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Add expense"
+            accessibilityHint="Navigates to the Add Expense modal"
+            onPress={handleAddPress}
+            style={({ pressed }) => [
+              styles.addActionButton,
+              {
+                backgroundColor: theme.colors.surfaceMuted,
+                borderRadius: theme.radii.sm,
+                paddingHorizontal: theme.spacing.sm,
+                paddingVertical: theme.spacing.xs,
+                minHeight: theme.minTouchTarget,
+              },
+              pressed && { opacity: 0.75 },
+            ]}
+          >
+            <AppText variant="caption" color="textPrimary">
+              + Add
+            </AppText>
+          </Pressable>
+        </View>
       </View>
 
       {/* ── Expenses List (latest from the API) ───────────── */}
@@ -65,11 +98,13 @@ export function RecentExpensesCard({ expenses }: RecentExpensesCardProps) {
           const isLast = index === displayExpenses.length - 1;
 
           return (
-            <View
+            <Pressable
               key={expense.id}
-              accessibilityRole="summary"
+              accessibilityRole="button"
               accessibilityLabel={`${expense.notes || category?.label || 'Expense'}, ${formattedAmount} on ${expense.date}`}
-              style={[
+              accessibilityHint="Opens the expense details"
+              onPress={() => handleExpensePress(expense)}
+              style={({ pressed }) => [
                 styles.itemRow,
                 {
                   paddingVertical: theme.spacing.sm,
@@ -77,6 +112,7 @@ export function RecentExpensesCard({ expenses }: RecentExpensesCardProps) {
                   borderBottomWidth: isLast ? 0 : 1,
                   minHeight: theme.minTouchTarget,
                 },
+                pressed && { opacity: 0.75 },
               ]}
             >
               <View style={[styles.itemLeft, { gap: 6 }]}>
@@ -143,7 +179,7 @@ export function RecentExpensesCard({ expenses }: RecentExpensesCardProps) {
                   {formattedAmount}
                 </AppText>
               </View>
-            </View>
+            </Pressable>
           );
         })}
       </View>

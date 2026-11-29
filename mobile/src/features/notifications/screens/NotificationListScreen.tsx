@@ -9,7 +9,7 @@ import { Href, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
-import { GroupScreenHeader } from '@/features/groups/components/GroupScreenHeader';
+import { ScreenHeader } from '@/components/navigation/ScreenHeader';
 import { useTheme } from '@/theme';
 import { NotificationRow } from '../components/NotificationRow';
 import { NotificationStateView } from '../components/NotificationStateView';
@@ -37,7 +37,7 @@ export function NotificationListScreen() {
 
   const header = (
     <View style={{ gap: theme.spacing.sm, marginBottom: theme.spacing.md }}>
-      <GroupScreenHeader
+      <ScreenHeader
         title="Notifications"
         subtitle={n.unreadCount > 0 ? `${n.unreadCount} unread` : 'All caught up'}
       />
@@ -67,7 +67,7 @@ export function NotificationListScreen() {
   if (n.isLoading && !n.items) {
     return (
       <View style={frame}>
-        <GroupScreenHeader title="Notifications" />
+        <ScreenHeader title="Notifications" />
         <NotificationStateView kind="loading" title="Loading your notifications" />
       </View>
     );
@@ -76,7 +76,7 @@ export function NotificationListScreen() {
   if (n.error && !n.items) {
     return (
       <View style={frame}>
-        <GroupScreenHeader title="Notifications" />
+        <ScreenHeader title="Notifications" />
         <NotificationStateView
           kind="error"
           title="Could not load notifications"

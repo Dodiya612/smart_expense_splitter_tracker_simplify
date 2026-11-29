@@ -27,13 +27,16 @@ export function LeaveGroupWarning(props: LeaveGroupWarningProps) {
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel} statusBarTranslucent>
-      <Pressable
-        style={[styles.backdrop, { backgroundColor: theme.colors.overlay, paddingBottom: theme.spacing.lg }]}
-        accessibilityRole="button"
-        accessibilityLabel="Dismiss warning"
-        onPress={isLeaving ? undefined : onCancel}>
+      <View style={[styles.container, { paddingBottom: theme.spacing.lg }]}>
+        {/* Backdrop is a sibling behind the sheet (not its parent), so on web the
+            sheet's buttons are not nested inside the backdrop's <button>. */}
         <Pressable
-          onPress={() => {}}
+          style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.overlay }]}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss warning"
+          onPress={isLeaving ? undefined : onCancel}
+        />
+        <View
           accessibilityViewIsModal
           style={[
             styles.sheet,
@@ -60,14 +63,14 @@ export function LeaveGroupWarning(props: LeaveGroupWarningProps) {
             <Button label="Leave anyway" variant="destructive" fullWidth loading={isLeaving} onPress={onLeaveAnyway} />
             <Button label="Cancel" variant="outline" fullWidth disabled={isLeaving} onPress={onCancel} />
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, justifyContent: 'flex-end' },
+  container: { flex: 1, justifyContent: 'flex-end' },
   sheet: { width: '100%' },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
 });

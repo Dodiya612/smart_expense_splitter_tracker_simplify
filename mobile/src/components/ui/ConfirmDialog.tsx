@@ -59,16 +59,19 @@ export function ConfirmDialog({
       onRequestClose={onCancel}
       statusBarTranslucent
     >
-      {/* ── Backdrop ─────────────────────────────────────────────── */}
-      <Pressable
-        style={[styles.backdrop, { backgroundColor: theme.colors.overlay }]}
-        accessibilityRole="button"
-        accessibilityLabel="Dismiss dialog"
-        onPress={isLoading ? undefined : onCancel}
-      >
-        {/* ── Sheet – swallow taps so backdrop Pressable doesn't fire ── */}
+      <View style={styles.container}>
+        {/* ── Backdrop ─────────────────────────────────────────────
+            A sibling layer BEHIND the sheet, not its parent: on web a Pressable
+            renders as <button>, and the sheet's buttons must not sit inside it. */}
         <Pressable
-          onPress={() => {}}
+          style={[StyleSheet.absoluteFill, { backgroundColor: theme.colors.overlay }]}
+          accessibilityRole="button"
+          accessibilityLabel="Dismiss dialog"
+          onPress={isLoading ? undefined : onCancel}
+        />
+
+        {/* ── Sheet ─────────────────────────────────────────────── */}
+        <View
           style={[
             styles.sheet,
             {
@@ -110,14 +113,14 @@ export function ConfirmDialog({
               accessibilityLabel={cancelLabel}
             />
           </View>
-        </Pressable>
-      </Pressable>
+        </View>
+      </View>
     </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
+  container: {
     flex: 1,
     justifyContent: 'flex-end',
     paddingBottom: 16,

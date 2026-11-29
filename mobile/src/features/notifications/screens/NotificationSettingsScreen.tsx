@@ -9,11 +9,14 @@ import { Href, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
-import { GroupScreenHeader } from '@/features/groups/components/GroupScreenHeader';
+import { ScreenHeader } from '@/components/navigation/ScreenHeader';
 import { useTheme } from '@/theme';
 import { NotificationStateView } from '../components/NotificationStateView';
 import { useNotificationPreferences } from '../hooks/useNotificationPreferences';
 import { preferenceLabel } from '../utils/parseNotifications';
+
+/** Back without history goes to Profile, where Notification settings is listed. */
+const BACK_FALLBACK = '/(tabs)/profile' as Href;
 
 export function NotificationSettingsScreen() {
   const theme = useTheme();
@@ -31,7 +34,7 @@ export function NotificationSettingsScreen() {
   if (isLoading && !preferences) {
     return (
       <View style={frame}>
-        <GroupScreenHeader title="Notification settings" />
+        <ScreenHeader title="Notification settings" fallbackHref={BACK_FALLBACK} />
         <NotificationStateView kind="loading" title="Loading your settings" />
       </View>
     );
@@ -40,7 +43,7 @@ export function NotificationSettingsScreen() {
   if (error && !preferences) {
     return (
       <View style={frame}>
-        <GroupScreenHeader title="Notification settings" />
+        <ScreenHeader title="Notification settings" fallbackHref={BACK_FALLBACK} />
         <NotificationStateView
           kind="error"
           title="Could not load settings"
@@ -54,7 +57,11 @@ export function NotificationSettingsScreen() {
 
   return (
     <View style={frame}>
-      <GroupScreenHeader title="Notification settings" subtitle="Choose what you hear about" />
+      <ScreenHeader
+        title="Notification settings"
+        subtitle="Choose what you hear about"
+        fallbackHref={BACK_FALLBACK}
+      />
       <ScrollView
         contentContainerStyle={{ paddingBottom: Math.max(insets.bottom, theme.spacing.lg) + theme.spacing.lg }}
         showsVerticalScrollIndicator={false}>

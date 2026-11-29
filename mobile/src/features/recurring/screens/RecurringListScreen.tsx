@@ -35,7 +35,7 @@ export function RecurringListScreen() {
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
-    else router.replace('/(tabs)/expenses' as Href);
+    else router.replace('/(tabs)/profile' as Href); // Recurring expenses is listed in Profile
   };
   const addExpense = () => router.push('/add-expense' as Href);
 
