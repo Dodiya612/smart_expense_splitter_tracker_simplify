@@ -14,7 +14,6 @@ import React, { useCallback, useMemo, useState } from 'react';
 import {
   NativeScrollEvent,
   NativeSyntheticEvent,
-  Platform,
   RefreshControlProps,
   ScrollView,
   StyleProp,

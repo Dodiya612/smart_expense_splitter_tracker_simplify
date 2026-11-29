@@ -19,8 +19,8 @@ test('Route-level code splitting static architecture verification', async (t) =>
     {
       file: 'src/app/(tabs)/groups.tsx',
       name: 'Groups',
-      featureImport: '@/features/balances/screens/GroupBalancesScreen',
-      skeleton: 'GroupBalancesSkeleton',
+      featureImport: '@/features/groups/screens/GroupListScreen',
+      skeleton: 'ActivityIndicator',
     },
     {
       file: 'src/app/(tabs)/expenses.tsx',

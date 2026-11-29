@@ -25,7 +25,6 @@
 
 import React, { useRef } from 'react';
 import {
-  ActivityIndicator,
   Platform,
   Pressable,
   ScrollView,

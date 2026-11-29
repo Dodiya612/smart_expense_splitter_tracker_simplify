@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Animated,
   DimensionValue,
@@ -29,7 +29,7 @@ export function SkeletonBox({
   children,
 }: SkeletonBoxProps) {
   const theme = useTheme();
-  const pulseAnim = useRef(new Animated.Value(0.45)).current;
+  const [pulseAnim] = useState(() => new Animated.Value(0.45));
 
   useEffect(() => {
     const pulse = Animated.loop(

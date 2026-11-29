@@ -51,6 +51,9 @@ services:
         value: "15"
       - key: REFRESH_TOKEN_EXPIRE_DAYS
         value: "30"
+      # Render's Python runtime has no Tesseract binary (and pytesseract is not installed).
+      - key: TESSERACT_ENABLED
+        value: "false"
       - key: OCR_SPACE_API_KEY
         sync: false
       - key: GROQ_API_KEY

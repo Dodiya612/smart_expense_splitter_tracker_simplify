@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -30,7 +30,7 @@ export function WakingUpBanner({
   testID = 'waking-up-banner',
 }: WakingUpBannerProps) {
   const theme = useTheme();
-  const pulseAnim = useRef(new Animated.Value(0.6)).current;
+  const [pulseAnim] = useState(() => new Animated.Value(0.6));
 
   useEffect(() => {
     if (!visible) return;

@@ -18,7 +18,7 @@
  *   • Meets WCAG contrast, minimum touch targets, and live-region rules.
  */
 
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Pressable,
@@ -48,7 +48,7 @@ export function UndoToast({
   const insets = useSafeAreaInsets();
 
   // Animated value for the countdown progress bar (1 → 0)
-  const progressAnim = useRef(new Animated.Value(1)).current;
+  const [progressAnim] = useState(() => new Animated.Value(1));
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const animRef = useRef<Animated.CompositeAnimation | null>(null);
 

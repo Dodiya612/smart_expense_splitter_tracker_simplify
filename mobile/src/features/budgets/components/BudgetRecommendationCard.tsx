@@ -324,7 +324,7 @@ export function BudgetRecommendationCard({
               ]}
             >
               <AppText variant="body" color="info">
-                "{recommendation.explanation}"
+                &ldquo;{recommendation.explanation}&rdquo;
               </AppText>
             </View>
           ) : null}
