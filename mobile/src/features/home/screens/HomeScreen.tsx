@@ -13,6 +13,7 @@ import {
 } from '../data/mockDashboardData';
 import { isDashboardEmpty } from '../utils/dashboardSummary';
 import { NotificationBell } from '@/features/notifications/components/NotificationBell';
+import { AssistantButton } from '@/features/assistant/components/AssistantButton';
 import { ThisMonthHeader } from '../components/ThisMonthHeader';
 import { BalancePreviewCard } from '../components/BalancePreviewCard';
 import { BudgetPreviewCard } from '../components/BudgetPreviewCard';
@@ -79,7 +80,12 @@ export function HomeScreen({ initialData, isLoading = false, isWakingUp = false 
         <ThisMonthHeader
           monthLabel={data.monthLabel}
           totalSpentPaise={data.totalSpentPaise}
-          trailing={<NotificationBell />}
+          trailing={
+            <View style={[styles.headerActions, { gap: theme.spacing.sm }]}>
+              <AssistantButton />
+              <NotificationBell />
+            </View>
+          }
         />
 
         {/* Dashboard-level demo notice when populated */}
@@ -133,6 +139,10 @@ export function HomeScreen({ initialData, isLoading = false, isWakingUp = false 
 }
 
 const styles = StyleSheet.create({
+  headerActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
   scrollContent: {
     paddingTop: 16,
   },
