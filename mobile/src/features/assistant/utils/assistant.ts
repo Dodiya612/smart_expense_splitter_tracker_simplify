@@ -1,53 +1,50 @@
 /**
  * Pure helpers for the AI assistant chat (T-58 / US-24): reply mapping, the
- * period line, figures, question checks and error text. No React Native
- * imports, so they are unit tested (scripts/test-assistant.mjs).
+ * period line, question checks and error text. No React Native imports, so
+ * they are unit tested (scripts/test-assistant.mjs).
  *
- * Every number shown comes from the server's tool result (integer paise).
- * The app never calculates or rounds a figure itself, except formatting for display.
+ * The reply format is AskResponseData in backend/app/schemas/assistant.py.
+ * Every number shown comes from the server (money in integer paise); the app
+ * never calculates a figure, it only formats it.
  */
 
-import type { AnswerFigure, AnswerPeriod, AnswerRow, AssistantAnswer } from '../types';
+import type { AnswerCount, AnswerFigure, AnswerPeriod, AnswerSource, AssistantAnswer } from '../types';
 
-/** The server's question limit (AskRequest.question, max 1000). */
-export const QUESTION_MAX = 1000;
+/** The server's question limit (AskRequest.question, max 500). */
+export const QUESTION_MAX = 500;
 
-/** Shown before the first question; the same as the server's default fallback suggestions. */
+/**
+ * Shown before the first question: the server's own suggestions
+ * (backend/app/ai/fallbacks.py), each one answerable without the language model.
+ */
 export const STARTER_SUGGESTIONS: readonly string[] = [
   'How much did I spend this week?',
-  'Show my food expenses.',
-  'What were my expenses yesterday?',
-  'Show my monthly spending.',
+  'Show my spending by category this month.',
+  'Compare my spending this month with last month.',
+  'Who are my top merchants this month?',
+  'How am I doing on my budgets?',
+  'How much do I owe across my groups?',
+  'What recurring expenses are due in the next 7 days?',
+  'Show my 5 most recent expenses.',
 ];
-
-/** At most this many list rows are shown under an answer. */
-export const MAX_ROWS = 5;
 
 type Raw = Record<string, unknown>;
 const asRecord = (v: unknown): Raw => (v && typeof v === 'object' && !Array.isArray(v) ? (v as Raw) : {});
 const asString = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
-/** Money must be a whole, non-negative number of paise; anything else is not shown. */
-const asPaise = (v: unknown): number | null =>
-  typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 ? v : null;
-const asCount = asPaise;
+/** Whole numbers only: money is integer paise, counts are integers. Anything else is not shown. */
+const asInt = (v: unknown): number | null => (typeof v === 'number' && Number.isSafeInteger(v) ? v : null);
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const asDate = (v: unknown): string | null => {
   const s = asString(v);
   return ISO_DATE.test(s) ? s : null;
 };
-
-/** Reads `snake_case` first (tool results are plain dicts), then camelCase. */
-function pick(r: Raw, snake: string): unknown {
-  if (snake in r) return r[snake];
-  const camel = snake.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
-  return r[camel];
-}
+const SOURCES: readonly string[] = ['llm', 'template', 'fallback'];
 
 // ── Display formatting ────────────────────────────────────────────────────────
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
-/** "2026-11-23" -> "23 Nov 2026" (no time zone conversion: it's already a Kolkata date). */
+/** "2026-11-23" -> "23 Nov 2026", the same format the server uses in answers. */
 export function formatDay(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number);
   return `${d} ${MONTHS[m - 1]} ${y}`;
@@ -58,124 +55,68 @@ function capitalise(text: string): string {
 }
 
 /** "17 Nov – 23 Nov 2026", "29 Nov 2026", "28 Dec 2025 – 3 Jan 2026". */
-function dateRangeText(start: string, end: string): string {
-  if (start === end) return formatDay(start);
-  const sameYear = start.slice(0, 4) === end.slice(0, 4);
-  const from = sameYear ? formatDay(start).replace(/ \d{4}$/, '') : formatDay(start);
-  return `${from} – ${formatDay(end)}`;
+function dateRangeText(from: string, to: string): string {
+  if (from === to) return formatDay(from);
+  const sameYear = from.slice(0, 4) === to.slice(0, 4);
+  const start = sameYear ? formatDay(from).replace(/ \d{4}$/, '') : formatDay(from);
+  return `${start} – ${formatDay(to)}`;
 }
 
 /**
- * "Last week · 17 Nov – 23 Nov 2026", "Today · 29 Nov 2026", "All time", or null.
- * Server labels that are just dates ("2026-11-23", "… to …", "custom period") show the dates only.
+ * "Last week · 16 Nov – 22 Nov 2026", "Today · 29 Nov 2026", or the label alone
+ * when it already names the dates ("From 1 Nov 2026 to 5 Nov 2026").
  */
 export function periodText(period: AnswerPeriod | null): string | null {
   if (!period) return null;
-  const raw = period.label ?? '';
-  const label = raw && !/\d{4}-\d{2}-\d{2}/.test(raw) && raw !== 'custom period' ? capitalise(raw) : null;
-  const dates = period.start && period.end ? dateRangeText(period.start, period.end) : null;
-  if (label && dates) return `${label} · ${dates}`;
-  return label ?? dates;
+  const label = capitalise(period.label);
+  if (label && label.includes(formatDay(period.from))) return label;
+  const dates = dateRangeText(period.from, period.to);
+  return label ? `${label} · ${dates}` : dates;
 }
 
 // ── Reply mapping ─────────────────────────────────────────────────────────────
 
-function periodOf(r: Raw): AnswerPeriod | null {
-  const label = asString(pick(r, 'period_label')) || null;
-  const start = asDate(pick(r, 'start_date'));
-  const end = asDate(pick(r, 'end_date'));
-  if (!label && !start && !end) return null;
-  return { label, start, end };
+function mapPeriod(v: unknown): AnswerPeriod | null {
+  const p = asRecord(v);
+  const from = asDate(p.from);
+  const to = asDate(p.to);
+  if (!from || !to) return null;
+  return { from, to, label: asString(p.label) };
 }
 
-function expenseRow(raw: unknown): AnswerRow | null {
-  const e = asRecord(raw);
-  const paise = asPaise(pick(e, 'amount_paise'));
-  if (paise === null) return null;
-  const label = asString(e.merchant) || asString(e.description) || asString(e.category) || 'Expense';
-  const date = asDate(e.date);
-  const category = asString(e.category);
-  const detail = [date ? formatDay(date) : '', category && category !== label ? category : '']
-    .filter(Boolean)
-    .join(' · ');
-  return { label, detail: detail || null, paise };
+function mapFigure(v: unknown): AnswerFigure | null {
+  const f = asRecord(v);
+  const label = asString(f.label);
+  const amountPaise = asInt(f.amountPaise ?? f.amount_paise);
+  return label && amountPaise !== null ? { label, amountPaise } : null;
 }
 
-function breakdownRow(raw: unknown): AnswerRow | null {
-  const c = asRecord(raw);
-  const paise = asPaise(pick(c, 'total_paise'));
-  const label = asString(c.category);
-  if (paise === null || !label) return null;
-  const count = asCount(pick(c, 'transaction_count'));
-  return { label, detail: count !== null ? expensesText(count) : null, paise };
+function mapCount(v: unknown): AnswerCount | null {
+  const c = asRecord(v);
+  const label = asString(c.label);
+  const value = asInt(c.value);
+  return label && value !== null ? { label, value } : null;
 }
 
-function expensesText(count: number): string {
-  return `${count} ${count === 1 ? 'expense' : 'expenses'}`;
-}
-
-function figuresAndRows(tool: string, r: Raw): { figures: AnswerFigure[]; rows: AnswerRow[] } {
-  const figures: AnswerFigure[] = [];
-  const rows: AnswerRow[] = [];
-  const total = asPaise(pick(r, 'total_paise'));
-  const count = asCount(pick(r, 'transaction_count')) ?? asCount(r.count);
-  const category = asString(r.category);
-  const merchant = asString(r.merchant);
-
-  if (tool === 'get_highest_expense') {
-    const row = expenseRow(r.expense);
-    if (row) {
-      figures.push({ kind: 'money', label: 'Largest expense', paise: row.paise });
-      rows.push(row);
-    }
-    return { figures, rows };
-  }
-
-  if (tool === 'get_daily_average_spending') {
-    const avg = asPaise(pick(r, 'average_daily_paise'));
-    const days = asCount(r.days);
-    if (avg !== null) figures.push({ kind: 'money', label: 'Daily average', paise: avg });
-    if (total !== null) figures.push({ kind: 'money', label: 'Total spent', paise: total });
-    if (days !== null) figures.push({ kind: 'count', label: 'Days', value: days });
-  } else if (total !== null) {
-    const label = category ? `Spent on ${category}` : merchant ? `Spent at ${merchant}` : 'Total spent';
-    figures.push({ kind: 'money', label, paise: total });
-  }
-
-  if (count !== null) {
-    figures.push({ kind: 'count', label: category && tool === 'get_expenses_count' ? `${category} expenses` : 'Expenses', value: count });
-  }
-
-  if (Array.isArray(r.breakdown)) {
-    rows.push(
-      ...r.breakdown.map(breakdownRow).filter((x): x is AnswerRow => x !== null).slice(0, MAX_ROWS)
-    );
-  }
-  if (Array.isArray(r.expenses)) {
-    rows.push(...r.expenses.map(expenseRow).filter((x): x is AnswerRow => x !== null).slice(0, MAX_ROWS));
-  }
-  return { figures, rows };
+function list<T>(v: unknown, map: (x: unknown) => T | null): T[] {
+  return (Array.isArray(v) ? v : []).map(map).filter((x): x is T => x !== null);
 }
 
 /** POST /api/v1/ai/ask reply -> AssistantAnswer. Missing or bad values are left out. */
 export function mapAskResponse(raw: unknown): AssistantAnswer {
   const d = asRecord(asRecord(raw).data);
-  const answer = asString(d.answer) || "I couldn't answer that. Try one of these questions:";
-  const grounded = pick(d, 'grounded') !== false;
-  const toolResult = asRecord(pick(d, 'tool_result'));
-  const tool = asString(pick(d, 'tool_used')) || asString(toolResult.tool);
-  const hasResult = Object.keys(toolResult).length > 0;
-  const { figures, rows } = hasResult ? figuresAndRows(tool, toolResult) : { figures: [], rows: [] };
-  const suggestionsRaw = pick(d, 'fallback_suggestions');
-  const suggestions = (Array.isArray(suggestionsRaw) ? suggestionsRaw : [])
-    .map(asString)
-    .filter((s) => s.length > 0 && s.length <= QUESTION_MAX);
+  const rawSource = asString(d.source);
+  const source: AnswerSource = SOURCES.includes(rawSource) ? (rawSource as AnswerSource) : 'fallback';
+  const suggestions = list(d.suggestions, (s) => {
+    const q = asString(s);
+    return q && q.length <= QUESTION_MAX ? q : null;
+  });
   return {
-    answer,
-    grounded,
-    period: hasResult ? periodOf(toolResult) : null,
-    figures,
-    rows,
+    answer: asString(d.answer) || "I couldn't answer that. Try one of these questions:",
+    source,
+    period: mapPeriod(d.period),
+    figures: list(d.figures, mapFigure),
+    counts: list(d.counts, mapCount),
     suggestions: Array.from(new Set(suggestions)),
   };
 }
@@ -195,7 +136,9 @@ const ASK_ERRORS: Record<string, string> = {
   NETWORK_ERROR: "Couldn't reach the server. Check your connection and try again.",
   RATE_LIMITED: "You're asking very quickly. Wait a moment and try again.",
   RATE_LIMIT_EXCEEDED: "You're asking very quickly. Wait a moment and try again.",
+  RATE_LIMITER_UNAVAILABLE: 'The assistant is busy right now. Try again in a moment.',
   AI_QUOTA_EXCEEDED: "You've used today's assistant questions. Try again tomorrow.",
+  VALIDATION_ERROR: `That question can't be sent. Keep it under ${QUESTION_MAX} characters and try again.`,
   INTERNAL_SERVER_ERROR: 'Something went wrong on the server. Try again.',
 };
 
@@ -203,14 +146,14 @@ export function askErrorMessage(code: string, fallback: string): string {
   return ASK_ERRORS[code] ?? (fallback || 'Something went wrong. Try again.');
 }
 
-/** What a screen reader announces for an answer: the text, then the period and figures. */
+/** What a screen reader announces for an answer: the text, the period, each figure and count. */
 export function answerAnnouncement(reply: AssistantAnswer, format: (paise: number) => string): string {
   const parts = [reply.answer];
   const period = periodText(reply.period);
   if (period) parts.push(`Period: ${period}.`);
-  for (const f of reply.figures) {
-    parts.push(`${f.label}: ${f.kind === 'money' ? format(f.paise) : f.value}.`);
-  }
+  for (const f of reply.figures) parts.push(`${f.label}: ${format(f.amountPaise)}.`);
+  for (const c of reply.counts) parts.push(`${c.label}: ${c.value}.`);
+  if (reply.suggestions.length > 0) parts.push('Suggested questions follow.');
   return parts.join(' ');
 }
 

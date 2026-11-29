@@ -1,39 +1,47 @@
 /**
  * AI assistant chat types (T-58 / US-24), mirroring AskResponseData in
- * backend/app/schemas/assistant.py (POST /api/v1/ai/ask).
+ * backend/app/schemas/assistant.py (POST /api/v1/ai/ask, T-57).
  *
- * The backend computes every figure; the app only displays them.
+ * The backend computes every figure and count; the app only displays them.
  */
 
-/** The dates the answer covers, resolved by the server in Asia/Kolkata time. */
+/**
+ * How the answer was produced:
+ * - 'llm': worded by the language model, figures filled in by the backend
+ * - 'template': a fixed sentence built from the figures
+ * - 'fallback': the question couldn't be answered (see suggestions)
+ */
+export type AnswerSource = 'llm' | 'template' | 'fallback';
+
+/** The dates the answer covers (Asia/Kolkata calendar days, inclusive). */
 export interface AnswerPeriod {
-  /** e.g. "last week", "this month" (server wording), or null. */
-  label: string | null;
-  /** YYYY-MM-DD, or null for "all time". */
-  start: string | null;
-  end: string | null;
+  /** YYYY-MM-DD */
+  from: string;
+  /** YYYY-MM-DD */
+  to: string;
+  /** How the answer names the range, e.g. "last week", "in March 2026". */
+  label: string;
 }
 
-/** One figure under the answer. Money is integer paise; counts are plain numbers. */
-export type AnswerFigure =
-  | { kind: 'money'; label: string; paise: number }
-  | { kind: 'count'; label: string; value: number };
-
-/** One row of a list the tool returned (recent expenses, category breakdown, largest expense). */
-export interface AnswerRow {
+/** A money figure from the answer, in integer paise. */
+export interface AnswerFigure {
   label: string;
-  detail: string | null;
-  paise: number;
+  amountPaise: number;
+}
+
+/** A count from the answer (expenses, days, categories…). */
+export interface AnswerCount {
+  label: string;
+  value: number;
 }
 
 export interface AssistantAnswer {
   answer: string;
-  /** False when the server's grounding guard replaced the answer with a safe template. */
-  grounded: boolean;
+  source: AnswerSource;
   period: AnswerPeriod | null;
   figures: AnswerFigure[];
-  rows: AnswerRow[];
-  /** Questions to try next (shown as tappable chips). */
+  counts: AnswerCount[];
+  /** Questions to try next (tappable). Sent with fallbacks. */
   suggestions: string[];
 }
 

@@ -2,10 +2,10 @@
  * AI assistant chat (T-58 / US-24): ask about your spending in plain words.
  *
  * - Question box at the bottom; Send button or the keyboard's Send key.
- * - Each answer shows the period it covers and the figures, all computed by
- *   the server (T-57); nothing is calculated here.
- * - Suggested questions before the first question and after answers that
- *   include them (e.g. when the assistant couldn't answer).
+ * - Each answer shows the period it covers, its money figures and its counts,
+ *   all computed by the server (T-57); nothing is calculated here.
+ * - Suggested questions before the first question and after any answer that
+ *   includes them (fallback answers always do). Tapping one asks it.
  * - States: empty (intro + suggestions), sending (typing indicator), error
  *   with Try again, and answers. New answers are announced to screen readers.
  */
@@ -140,8 +140,8 @@ export function AssistantScreen() {
             <View style={{ gap: theme.spacing.xs }}>
               <AppText variant="bodyStrong">Ask a question about your expenses</AppText>
               <AppText variant="small" color="textSecondary">
-                For example how much you spent on food last week, your largest expense this month, or
-                what you spent yesterday. Weeks run Monday to Sunday.
+                For example your spending by category, your top merchants, your budgets, what you owe in
+                groups or what recurring expenses are due. Weeks run Monday to Sunday.
               </AppText>
             </View>
             <SuggestedQuestions
