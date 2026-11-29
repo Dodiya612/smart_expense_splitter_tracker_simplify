@@ -56,7 +56,7 @@ export function RecentExpensesCard({ expenses }: RecentExpensesCardProps) {
         </Pressable>
       </View>
 
-      {/* ── Expenses List (Presentational demo items) ───────────── */}
+      {/* ── Expenses List (latest from the API) ───────────── */}
       <View style={styles.listContainer}>
         {displayExpenses.map((expense, index) => {
           const category = CATEGORIES.find((c) => c.id === expense.categoryId);
