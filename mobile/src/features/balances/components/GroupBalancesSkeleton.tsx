@@ -7,15 +7,24 @@ import { useTheme } from '@/theme';
 
 export interface GroupBalancesSkeletonProps {
   showWakingUp?: boolean;
+  /**
+   * Pad for the top safe area (status bar / notch). Pass false when a header
+   * above the skeleton already handles it, so the gap is not doubled.
+   */
+  includeTopInset?: boolean;
 }
 
 /**
  * Layout-accurate skeleton screen for the Group Balances & Settle Up screen (GroupBalancesScreen).
  * Renders placeholders for group net position, simplification card, and peer balance rows.
  */
-export function GroupBalancesSkeleton({ showWakingUp = false }: GroupBalancesSkeletonProps) {
+export function GroupBalancesSkeleton({
+  showWakingUp = false,
+  includeTopInset = true,
+}: GroupBalancesSkeletonProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+  const topInset = includeTopInset ? insets.top : 0;
 
   return (
     <View
@@ -24,7 +33,7 @@ export function GroupBalancesSkeleton({ showWakingUp = false }: GroupBalancesSke
         {
           backgroundColor: theme.colors.background,
           paddingHorizontal: theme.spacing.lg,
-          paddingTop: insets.top + theme.spacing.md,
+          paddingTop: topInset + theme.spacing.md,
           paddingBottom: insets.bottom + theme.spacing.xxxl,
           gap: theme.spacing.md,
         },

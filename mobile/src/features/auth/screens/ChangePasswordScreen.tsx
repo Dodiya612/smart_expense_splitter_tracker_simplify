@@ -26,8 +26,10 @@ import {
   successMessage,
 } from '@/features/auth/utils/changePassword';
 import { estimatePasswordStrength } from '@/features/auth/utils/passwordStrength';
-import { GroupScreenHeader } from '@/features/groups/components/GroupScreenHeader';
+import { ScreenHeader } from '@/components/navigation/ScreenHeader';
 import { useTheme } from '@/theme';
+
+const BACK_FALLBACK = '/(tabs)/profile' as Href;
 
 export function ChangePasswordScreen() {
   const theme = useTheme();
@@ -67,7 +69,7 @@ export function ChangePasswordScreen() {
   if (success) {
     return (
       <ScreenContainer scrollable>
-        <GroupScreenHeader title="Change password" />
+        <ScreenHeader title="Change password" fallbackHref={BACK_FALLBACK} />
         <ChangePasswordSuccess
           message={successMessage(success.revokedSessions)}
           onDone={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/home' as Href))}
@@ -81,7 +83,11 @@ export function ChangePasswordScreen() {
 
   return (
     <ScreenContainer scrollable>
-      <GroupScreenHeader title="Change password" subtitle="This signs you out on your other devices" />
+      <ScreenHeader
+        title="Change password"
+        subtitle="This signs you out on your other devices"
+        fallbackHref={BACK_FALLBACK}
+      />
       <View style={[styles.form, { gap: theme.spacing.md }]}>
         {banner ? (
           <AuthErrorBanner message={banner.message} isRetryable={banner.retryable} onRetry={handleSubmit} />

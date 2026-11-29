@@ -15,10 +15,11 @@ import {
   StyleSheet,
   View,
 } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
+import { Href, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
+import { ScreenHeader } from '@/components/navigation/ScreenHeader';
 import { AppCard } from '@/components/ui/AppCard';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
@@ -66,6 +67,13 @@ export function GroupBalancesScreen({
 
   const displayGroupName =
     propGroupName || params.groupName || 'Group balances';
+
+  // Back returns to this group's screen, or to the Groups tab without history.
+  const backFallback = (
+    activeGroupId
+      ? { pathname: '/groups/[id]', params: { id: activeGroupId } }
+      : '/(tabs)/groups'
+  ) as Href;
 
   const {
     group,
@@ -226,18 +234,18 @@ export function GroupBalancesScreen({
         accessibilityRole="alert"
         accessibilityLabel="Loading group balances"
       >
-        {isWakingUp && (
-          <View
-            style={{
-              paddingHorizontal: theme.spacing.lg,
-              paddingTop: insets.top + theme.spacing.md,
-            }}
-          >
-            <WakingUpBanner visible={isWakingUp} />
-          </View>
-        )}
+        <View
+          style={{
+            paddingHorizontal: theme.spacing.lg,
+            paddingTop: insets.top,
+          }}
+        >
+          <ScreenHeader title={displayGroupName} fallbackHref={backFallback} />
+          {isWakingUp && <WakingUpBanner visible={isWakingUp} />}
+        </View>
 
-        <GroupBalancesSkeleton />
+        {/* The header above already pads for the top safe area. */}
+        <GroupBalancesSkeleton includeTopInset={false} />
       </View>
     );
   }
@@ -247,63 +255,74 @@ export function GroupBalancesScreen({
     return (
       <View
         style={[
-          styles.center,
+          styles.root,
           {
             backgroundColor: theme.colors.background,
-            padding: theme.spacing.xl,
+            paddingTop: insets.top,
+            paddingHorizontal: theme.spacing.lg,
           },
         ]}
-        accessibilityRole="alert"
       >
-        <Ionicons
-          name="alert-circle-outline"
-          size={48}
-          color={theme.colors.negative.text}
-        />
-
-        <AppText
-          variant="heading"
-          color="textPrimary"
+        <ScreenHeader title={displayGroupName} fallbackHref={backFallback} />
+        <View
           style={[
-            styles.centerText,
+            styles.center,
             {
-              marginTop: theme.spacing.md,
+              padding: theme.spacing.xl,
             },
           ]}
+          accessibilityRole="alert"
         >
-          Could not load balances
-        </AppText>
+          <Ionicons
+            name="alert-circle-outline"
+            size={48}
+            color={theme.colors.negative.text}
+          />
 
-        <AppText
-          variant="body"
-          color="textSecondary"
-          style={[
-            styles.centerText,
-            {
-              marginTop: theme.spacing.xs,
-            },
-          ]}
-        >
-          {error.message}
-        </AppText>
-
-        {activeGroupId ? (
-          <View
+          <AppText
+            variant="heading"
+            color="textPrimary"
             style={[
-              styles.fullWidth,
+              styles.centerText,
               {
-                marginTop: theme.spacing.lg,
+                marginTop: theme.spacing.md,
               },
             ]}
           >
-            <Button
-              label="Try again"
-              variant="primary"
-              fullWidth
-              onPress={() => void retry()}
-            />
-          </View>
-        ) : null}
+            Could not load balances
+          </AppText>
+
+          <AppText
+            variant="body"
+            color="textSecondary"
+            style={[
+              styles.centerText,
+              {
+                marginTop: theme.spacing.xs,
+              },
+            ]}
+          >
+            {error.message}
+          </AppText>
+
+          {activeGroupId ? (
+            <View
+              style={[
+                styles.fullWidth,
+                {
+                  marginTop: theme.spacing.lg,
+                },
+              ]}
+            >
+              <Button
+                label="Try again"
+                variant="primary"
+                fullWidth
+                onPress={() => void retry()}
+              />
+            </View>
+          ) : null}
+        </View>
       </View>
     );
   }
@@ -319,15 +338,11 @@ export function GroupBalancesScreen({
         },
       ]}
     >
-      <View>
-        <AppText variant="heading" color="textPrimary">
-          {group?.name || displayGroupName}
-        </AppText>
-
-        <AppText variant="caption" color="textSecondary">
-          Balances and settlements
-        </AppText>
-      </View>
+      <ScreenHeader
+        title={group?.name || displayGroupName}
+        subtitle="Balances and settlements"
+        fallbackHref={backFallback}
+      />
 
       {isEmpty ? (
         <AppCard

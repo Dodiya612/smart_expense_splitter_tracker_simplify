@@ -10,5 +10,5 @@ import { SpendingInsightsScreen } from '@/features/analytics/screens/SpendingIns
 
 export default function AnalyticsRoute() {
   const { groupId } = useLocalSearchParams<{ groupId?: string }>();
-  return <SpendingInsightsScreen groupId={groupId} />;
+  return <SpendingInsightsScreen groupId={groupId} showBackButton />;
 }

@@ -22,7 +22,7 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useRouter } from 'expo-router';
+import { Href, useRouter } from 'expo-router';
 import { AppCard } from '@/components/ui/AppCard';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
@@ -176,7 +176,10 @@ export function BudgetsScreen() {
             testID="budgets-back-btn"
             accessibilityRole="button"
             accessibilityLabel="Go back"
-            onPress={() => router.back()}
+            onPress={() =>
+              // No history after a refresh or a direct link: go to Profile, where Budgets lives.
+              router.canGoBack() ? router.back() : router.replace('/(tabs)/profile' as Href)
+            }
             style={[styles.backBtn, { minHeight: 44, minWidth: 44, justifyContent: 'center' }]}
           >
             <Ionicons name="arrow-back" size={24} color={theme.colors.textPrimary} />

@@ -12,6 +12,7 @@
  */
 
 import React, { useState } from 'react';
+import { Href } from 'expo-router';
 import {
   ActivityIndicator,
   RefreshControl,
@@ -21,6 +22,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { ScreenHeader } from '@/components/navigation/ScreenHeader';
 import { AppCard } from '@/components/ui/AppCard';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
@@ -34,11 +36,43 @@ import { useSpendingAnalytics } from '../hooks/useSpendingAnalytics';
 
 export interface SpendingInsightsScreenProps {
   groupId?: string;
+  /**
+   * True when shown as the stand-alone /analytics page (outside the tab bar):
+   * adds a Back header so the page is never a dead end.
+   */
+  showBackButton?: boolean;
 }
 
-export function SpendingInsightsScreen({ groupId }: SpendingInsightsScreenProps) {
+const TITLE = 'Spending Insights';
+const SUBTITLE = 'Total spending and breakdown over time';
+
+export function SpendingInsightsScreen({ groupId, showBackButton = false }: SpendingInsightsScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
+
+  const backHeader = showBackButton ? (
+    <ScreenHeader title={TITLE} subtitle={SUBTITLE} fallbackHref={'/(tabs)/profile' as Href} />
+  ) : null;
+
+  /** Loading and error states: keep the Back header above the centred message. */
+  const withBackHeader = (content: React.ReactElement) =>
+    showBackButton ? (
+      <View
+        style={[
+          styles.root,
+          {
+            backgroundColor: theme.colors.background,
+            paddingTop: insets.top,
+            paddingHorizontal: theme.spacing.md,
+          },
+        ]}
+      >
+        {backHeader}
+        {content}
+      </View>
+    ) : (
+      content
+    );
 
   const {
     summary,
@@ -71,7 +105,7 @@ export function SpendingInsightsScreen({ groupId }: SpendingInsightsScreenProps)
 
   // Loading state (initial)
   if (isLoading && !summary) {
-    return (
+    return withBackHeader(
       <View
         style={[styles.centerContainer, { backgroundColor: theme.colors.background }]}
         accessibilityRole="alert"
@@ -87,7 +121,7 @@ export function SpendingInsightsScreen({ groupId }: SpendingInsightsScreenProps)
 
   // Error state (initial)
   if (error && !summary) {
-    return (
+    return withBackHeader(
       <View
         style={[
           styles.centerContainer,
@@ -129,17 +163,19 @@ export function SpendingInsightsScreen({ groupId }: SpendingInsightsScreenProps)
         />
       }
     >
-      {/* Top Header */}
-      <View style={styles.header}>
-        <View>
-          <AppText variant="title" color="textPrimary">
-            Spending Insights
-          </AppText>
-          <AppText variant="body" color="textSecondary" style={styles.subtitle}>
-            Total spending and breakdown over time
-          </AppText>
+      {/* Top Header: Back + title on /analytics, plain title in the tab */}
+      {backHeader ?? (
+        <View style={styles.header}>
+          <View>
+            <AppText variant="title" color="textPrimary">
+              {TITLE}
+            </AppText>
+            <AppText variant="body" color="textSecondary" style={styles.subtitle}>
+              {SUBTITLE}
+            </AppText>
+          </View>
         </View>
-      </View>
+      )}
 
       {/* Share vs Cash Paid Switch */}
       <ShareCashToggle

@@ -69,7 +69,8 @@ export function MaintenanceBanner({
         >
           <AppText
             variant="caption"
-            style={{ color: '#FFFFFF', fontWeight: '700' }}
+            color="textOnPrimary"
+            style={{ fontWeight: '700' }}
           >
             MAINTENANCE
           </AppText>
@@ -113,7 +114,7 @@ export function MaintenanceBanner({
           accessibilityRole="button"
           accessibilityLabel="Check again"
         >
-          <AppText variant="caption" style={{ color: '#FFFFFF', fontWeight: '600' }}>
+          <AppText variant="caption" color="textOnPrimary" style={{ fontWeight: '600' }}>
             Check Status
           </AppText>
         </TouchableOpacity>
