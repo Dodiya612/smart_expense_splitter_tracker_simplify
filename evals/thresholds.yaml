@@ -1,0 +1,53 @@
+# AI evaluation gate floors and targets (T-60 / US-40).
+#
+# Read by evals/run_ai_gate.py. Every metric is a fraction between 0 and 1.
+#   target: the US-40 goal from docs/PRODUCT.md.
+#   floor:  the regression guard. It is the value measured when the floor was set,
+#           rounded DOWN to 2 decimals. The gate exits 1 when a metric drops below
+#           its floor. Raise a floor only after a measured improvement; never set it
+#           above what passes today, and never change an AI feature to make a number pass.
+#
+# Floors set on 2026-11-29 from the measurements in evals/reports/ai_evaluation_report.md
+# (assistant floors added on 2026-11-29 after the 60-question set landed on main).
+
+categories:
+  dataset: evals/categories/heldout.csv
+  expected_size: 300
+  metrics:
+    macro_f1:
+      # Target NOT met: measured 0.7839 (ML classifier, ml/evaluate.py) against a target of 0.85.
+      target: 0.85
+      floor: 0.78
+
+bills:
+  dataset: evals/bills/ground_truth.json
+  expected_size: 40
+  metrics:
+    total_accuracy:
+      # Target met: measured 40/40 = 1.00 (rule parser on the text versions of the bills).
+      target: 0.90
+      floor: 1.00
+    date_accuracy:
+      # Target met: measured 40/40 = 1.00 (rule parser on the text versions of the bills).
+      target: 0.85
+      floor: 1.00
+
+assistant:
+  # The gate runs:  python evals/assistant/run_eval.py --stub   (offline: stub model, no Groq key)
+  # and reads the LAST line of its output as a JSON object with:
+  #   {"total": 60, "answer_match_rate": <0..1>, "unreturned_number_rate": <0..1>}
+  # An enabled metric without a floor fails the gate.
+  enabled: true
+  expected_size: 60
+  metrics:
+    answer_match_rate:
+      # Target met: measured 60/60 = 1.00 (stub run). Minimum: the gate fails BELOW the floor.
+      # US-40: answers match backend figures on at least 90% of questions.
+      target: 0.90
+      floor: 1.00
+    unreturned_number_rate:
+      # Target met: measured 0/60 = 0.00 (stub run). Maximum: the gate fails when the measured
+      # rate is ABOVE this limit. US-40: no answer contains a number the backend did not return.
+      target: 0.0
+      floor: 0.0
+      higher_is_better: false

@@ -21,7 +21,12 @@ sys.path.insert(0, str(PROJECT_ROOT))
 from app.ai.rule_parser import RuleParser
 
 
-def run_evaluation() -> dict[str, any]:
+def score_bills() -> dict[str, any]:
+    """Score the rule parser on all 40 bills without printing or asserting.
+
+    Used by run_evaluation() below and by evals/run_ai_gate.py (T-60), which applies
+    its own floors from evals/thresholds.yaml.
+    """
     bills_dir = PROJECT_ROOT / "evals" / "bills"
     gt_file = bills_dir / "ground_truth.json"
     receipts_dir = bills_dir / "receipts"
@@ -124,9 +129,31 @@ def run_evaluation() -> dict[str, any]:
             "confidence": parsed.confidence,
         })
 
-    date_acc = (date_correct / total_bills) * 100
-    total_acc = (total_correct / total_bills) * 100
-    merchant_acc = (merchant_correct / total_bills) * 100
+    return {
+        "total_bills": total_bills,
+        "date_correct": date_correct,
+        "total_correct": total_correct,
+        "merchant_correct": merchant_correct,
+        "items_extracted_count": items_extracted_count,
+        "date_accuracy": (date_correct / total_bills) * 100,
+        "total_accuracy": (total_correct / total_bills) * 100,
+        "merchant_accuracy": (merchant_correct / total_bills) * 100,
+        "category_stats": category_stats,
+        "results": results,
+    }
+
+
+def run_evaluation() -> dict[str, any]:
+    scores = score_bills()
+    total_bills = scores["total_bills"]
+    date_correct = scores["date_correct"]
+    total_correct = scores["total_correct"]
+    merchant_correct = scores["merchant_correct"]
+    items_extracted_count = scores["items_extracted_count"]
+    category_stats = scores["category_stats"]
+    date_acc = scores["date_accuracy"]
+    total_acc = scores["total_accuracy"]
+    merchant_acc = scores["merchant_accuracy"]
 
     print("\n" + "=" * 70)
     print("      COINSCIOUS OCR PIPELINE EVALUATION REPORT (Task T-47 / US-16)")
