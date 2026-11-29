@@ -1,8 +1,8 @@
 // T-58 / US-24: AI assistant chat helpers and the /ai/ask call. Run: npm test
+// Replies follow AskResponseData in backend/app/schemas/assistant.py (T-57).
 import test from 'node:test';
 import assert from 'node:assert';
 import {
-  MAX_ROWS,
   QUESTION_MAX,
   STARTER_SUGGESTIONS,
   answerAnnouncement,
@@ -17,187 +17,196 @@ import { fastApiClient } from '../src/services/api/fastApiClient.ts';
 import { ApiError } from '../src/services/api/types.ts';
 import { formatPaise } from '../src/utils/money.ts';
 
-/** A reply as the server sends it: camelCase envelope, snake_case tool result. */
+const SERVER_SUGGESTIONS = [
+  'How much did I spend this week?',
+  'Show my spending by category this month.',
+  'Compare my spending this month with last month.',
+  'Who are my top merchants this month?',
+  'How am I doing on my budgets?',
+  'How much do I owe across my groups?',
+  'What recurring expenses are due in the next 7 days?',
+  'Show my 5 most recent expenses.',
+];
+
+/** A reply as the server sends it (camelCase). */
 function reply(data) {
   return {
     data: {
-      answer: 'You spent ₹2,450.00 on Food & Dining across 4 transactions last week.',
-      toolUsed: 'get_spending_by_category',
-      toolParameters: { category: 'Food & Dining', period: 'last week' },
-      toolResult: {
-        tool: 'get_spending_by_category',
-        category: 'Food & Dining',
-        total_paise: 245000,
-        total_rupees: 2450.0,
-        transaction_count: 4,
-        start_date: '2026-11-16',
-        end_date: '2026-11-22',
-        period_label: 'last week',
-      },
-      grounded: true,
-      fallbackSuggestions: [],
+      answer: 'You spent ₹12,345.00 this month so far across 9 expenses.',
+      source: 'llm',
+      tool: 'spend_total',
+      period: { from: '2026-11-01', to: '2026-11-29', label: 'this month so far' },
+      figures: [
+        { label: 'Total spending', amountPaise: 1234500 },
+        { label: 'Average per day', amountPaise: 42569 },
+      ],
+      counts: [{ label: 'Expenses', value: 9 }],
+      suggestions: [],
       ...data,
     },
   };
 }
 
-test('category answer: period and figures come from the tool result in paise', () => {
+const FALLBACK = {
+  data: {
+    answer: "I couldn't answer that. Try one of these questions:",
+    source: 'fallback',
+    tool: null,
+    period: null,
+    figures: [],
+    counts: [],
+    suggestions: SERVER_SUGGESTIONS,
+  },
+};
+
+test('llm answer: text, period, every figure in paise and every count', () => {
   const r = mapAskResponse(reply());
-  assert.strictEqual(r.grounded, true);
-  assert.deepStrictEqual(r.period, { label: 'last week', start: '2026-11-16', end: '2026-11-22' });
+  assert.strictEqual(r.source, 'llm');
+  assert.strictEqual(r.answer, 'You spent ₹12,345.00 this month so far across 9 expenses.');
+  assert.deepStrictEqual(r.period, { from: '2026-11-01', to: '2026-11-29', label: 'this month so far' });
   assert.deepStrictEqual(r.figures, [
-    { kind: 'money', label: 'Spent on Food & Dining', paise: 245000 },
-    { kind: 'count', label: 'Expenses', value: 4 },
+    { label: 'Total spending', amountPaise: 1234500 },
+    { label: 'Average per day', amountPaise: 42569 },
   ]);
-  assert.deepStrictEqual(r.rows, []);
-  assert.strictEqual(periodText(r.period), 'Last week · 16 Nov – 22 Nov 2026');
+  assert.deepStrictEqual(r.counts, [{ label: 'Expenses', value: 9 }]);
+  assert.deepStrictEqual(r.suggestions, []);
+  assert.strictEqual(periodText(r.period), 'This month so far · 1 Nov – 29 Nov 2026');
 });
 
-test('rupee floats are never used; bad money values are dropped', () => {
+test('template answer: top merchants last month, all rows kept', () => {
+  const figures = Array.from({ length: 8 }, (_, i) => ({ label: `Merchant ${i + 1}`, amountPaise: 90000 - i * 1000 }));
   const r = mapAskResponse(
-    reply({ toolResult: { tool: 'get_total_spending', total_paise: 1234.5, total_rupees: 12.345, transaction_count: -1 } })
+    reply({
+      answer: 'Your top merchants last month: Merchant 1 ₹900.00, …',
+      source: 'template',
+      tool: 'top_merchants',
+      period: { from: '2026-10-01', to: '2026-10-31', label: 'last month' },
+      figures,
+      counts: [
+        { label: 'Merchants', value: 12 },
+        { label: 'Merchants shown', value: 8 },
+      ],
+    })
   );
-  assert.deepStrictEqual(r.figures, []);
-  const ok = mapAskResponse(reply({ toolResult: { tool: 'get_total_spending', total_paise: 0, transaction_count: 0 } }));
-  assert.deepStrictEqual(ok.figures, [
-    { kind: 'money', label: 'Total spent', paise: 0 },
-    { kind: 'count', label: 'Expenses', value: 0 },
-  ]);
+  assert.strictEqual(r.source, 'template');
+  assert.strictEqual(r.figures.length, 8, 'every figure is shown, none cut off');
+  assert.deepStrictEqual(r.figures[0], { label: 'Merchant 1', amountPaise: 90000 });
+  assert.deepStrictEqual(r.counts.map((c) => c.value), [12, 8]);
+  assert.strictEqual(periodText(r.period), 'Last month · 1 Oct – 31 Oct 2026');
 });
 
-test('breakdown and recent expenses become rows (at most five)', () => {
-  const breakdown = Array.from({ length: 7 }, (_, i) => ({
-    category: `Cat ${i}`,
-    total_paise: 1000 * (i + 1),
-    transaction_count: i + 1,
-  }));
-  const b = mapAskResponse(
-    reply({
-      toolUsed: 'get_category_breakdown',
-      toolResult: { tool: 'get_category_breakdown', breakdown, total_paise: 28000, transaction_count: 28, period_label: 'this month', start_date: '2026-11-01', end_date: '2026-11-30' },
-    })
-  );
-  assert.strictEqual(b.rows.length, MAX_ROWS);
-  assert.deepStrictEqual(b.rows[0], { label: 'Cat 0', detail: '1 expense', paise: 1000 });
-  assert.strictEqual(b.rows[1].detail, '2 expenses');
-
-  const recent = mapAskResponse(
-    reply({
-      toolUsed: 'get_recent_expenses',
-      toolResult: {
-        tool: 'get_recent_expenses',
-        expenses: [
-          { id: 'e1', description: 'Lunch', amount_paise: 32000, amount_rupees: 320, date: '2026-11-28', category: 'Food & Dining', merchant: 'Blue Tokai' },
-          { id: 'e2', description: 'Auto', amount_paise: 8000, date: '2026-11-28', category: 'Travel & Transport', merchant: null },
-          { id: 'e3', description: 'Bad', amount_paise: 'lots', date: '2026-11-28' },
-        ],
-        count: 2,
-        total_paise: 40000,
-        period_label: 'yesterday',
-        start_date: '2026-11-28',
-        end_date: '2026-11-28',
-      },
-    })
-  );
-  assert.deepStrictEqual(recent.rows, [
-    { label: 'Blue Tokai', detail: '28 Nov 2026 · Food & Dining', paise: 32000 },
-    { label: 'Auto', detail: '28 Nov 2026 · Travel & Transport', paise: 8000 },
-  ]);
-  assert.deepStrictEqual(recent.figures, [
-    { kind: 'money', label: 'Total spent', paise: 40000 },
-    { kind: 'count', label: 'Expenses', value: 2 },
-  ]);
-  assert.strictEqual(periodText(recent.period), 'Yesterday · 28 Nov 2026');
-});
-
-test('largest expense, daily average and count tools', () => {
-  const high = mapAskResponse(
-    reply({
-      toolUsed: 'get_highest_expense',
-      toolResult: {
-        tool: 'get_highest_expense',
-        expense: { description: 'Rent', amount_paise: 1500000, date: '2026-11-01', category: 'Rent & Housing', merchant: null },
-        period_label: 'this month',
-      },
-    })
-  );
-  assert.deepStrictEqual(high.figures, [{ kind: 'money', label: 'Largest expense', paise: 1500000 }]);
-  assert.strictEqual(high.rows[0].label, 'Rent');
-
-  const none = mapAskResponse(reply({ toolUsed: 'get_highest_expense', toolResult: { tool: 'get_highest_expense', expense: null, period_label: 'today' } }));
-  assert.deepStrictEqual(none.figures, []);
-  assert.strictEqual(periodText(none.period), 'Today');
-
-  const avg = mapAskResponse(
-    reply({
-      toolUsed: 'get_daily_average_spending',
-      toolResult: { tool: 'get_daily_average_spending', average_daily_paise: 50000, total_paise: 350000, days: 7, transaction_count: 9, start_date: '2026-11-23', end_date: '2026-11-29', period_label: 'last 7 days' },
-    })
-  );
-  assert.deepStrictEqual(avg.figures.map((f) => f.label), ['Daily average', 'Total spent', 'Days', 'Expenses']);
-
-  const count = mapAskResponse(
-    reply({ toolUsed: 'get_expenses_count', toolResult: { tool: 'get_expenses_count', transaction_count: 3, category: 'Groceries', period_label: 'this week' } })
-  );
-  assert.deepStrictEqual(count.figures, [{ kind: 'count', label: 'Groceries expenses', value: 3 }]);
-});
-
-test('fallback answers keep their suggestions and show no figures', () => {
-  const r = mapAskResponse({
-    data: {
-      answer: 'I can only help with questions about your recorded expenses…',
-      toolUsed: null,
-      toolResult: null,
-      grounded: true,
-      fallbackSuggestions: ['Show my food expenses.', 'Show my food expenses.', '', 42],
-    },
-  });
-  assert.deepStrictEqual(r.figures, []);
+test('fallback answer: no figures, the server suggestions are kept for tapping', () => {
+  const r = mapAskResponse(FALLBACK);
+  assert.strictEqual(r.source, 'fallback');
   assert.strictEqual(r.period, null);
-  assert.deepStrictEqual(r.suggestions, ['Show my food expenses.']);
+  assert.deepStrictEqual(r.figures, []);
+  assert.deepStrictEqual(r.counts, []);
+  assert.deepStrictEqual(r.suggestions, SERVER_SUGGESTIONS);
+  assert.ok(r.answer.length > 0);
 });
 
-test('a guarded answer is marked; an empty reply still shows text', () => {
-  assert.strictEqual(mapAskResponse(reply({ grounded: false })).grounded, false);
+test('zero figures and zero counts are still shown', () => {
+  const r = mapAskResponse(
+    reply({
+      tool: 'owed_summary',
+      figures: [
+        { label: 'Owed to you', amountPaise: 0 },
+        { label: 'You owe', amountPaise: 45000 },
+      ],
+      counts: [{ label: 'Groups', value: 0 }],
+    })
+  );
+  assert.deepStrictEqual(r.figures.map((f) => f.amountPaise), [0, 45000]);
+  assert.deepStrictEqual(r.counts, [{ label: 'Groups', value: 0 }]);
+});
+
+test('bad values are left out, never rounded or guessed', () => {
+  const r = mapAskResponse(
+    reply({
+      source: 'something-new',
+      period: { from: '1 Nov', to: '2026-11-05', label: 'x' },
+      figures: [
+        { label: 'Float', amountPaise: 1234.5 },
+        { label: 'Text', amountPaise: '100' },
+        { label: '', amountPaise: 100 },
+        { label: 'Snake', amount_paise: 700 },
+        null,
+      ],
+      counts: [{ label: 'Bad', value: 1.5 }, { label: 'Ok', value: 3 }, 'x'],
+      suggestions: ['Show my 5 most recent expenses.', 'Show my 5 most recent expenses.', '', 42, 'x'.repeat(QUESTION_MAX + 1)],
+    })
+  );
+  assert.strictEqual(r.source, 'fallback', 'an unknown source is treated as a fallback');
+  assert.strictEqual(r.period, null);
+  assert.deepStrictEqual(r.figures, [{ label: 'Snake', amountPaise: 700 }]);
+  assert.deepStrictEqual(r.counts, [{ label: 'Ok', value: 3 }]);
+  assert.deepStrictEqual(r.suggestions, ['Show my 5 most recent expenses.']);
+
   const empty = mapAskResponse(null);
   assert.ok(empty.answer.length > 0);
   assert.deepStrictEqual(empty.figures, []);
+  assert.deepStrictEqual(empty.suggestions, []);
 });
 
-test('period text', () => {
+test('old reply fields are ignored', () => {
+  const r = mapAskResponse({
+    data: {
+      answer: 'Old style',
+      toolUsed: 'get_total_spending',
+      toolResult: { total_paise: 5000, transaction_count: 2 },
+      grounded: true,
+      fallbackSuggestions: ['Old suggestion'],
+    },
+  });
+  assert.deepStrictEqual(r.figures, []);
+  assert.deepStrictEqual(r.counts, []);
+  assert.deepStrictEqual(r.suggestions, []);
+  assert.ok(!('grounded' in r) && !('rows' in r));
+});
+
+test('period text for each kind of label', () => {
+  const p = (from, to, label) => periodText({ from, to, label });
   assert.strictEqual(formatDay('2026-01-05'), '5 Jan 2026');
-  assert.strictEqual(periodText({ label: 'all time', start: null, end: null }), 'All time');
-  assert.strictEqual(periodText({ label: 'this year', start: '2026-01-01', end: '2026-12-31' }), 'This year · 1 Jan – 31 Dec 2026');
-  assert.strictEqual(periodText({ label: 'last 7 days', start: '2025-12-29', end: '2026-01-04' }), 'Last 7 days · 29 Dec 2025 – 4 Jan 2026');
-  assert.strictEqual(periodText({ label: '2026-11-01 to 2026-11-05', start: '2026-11-01', end: '2026-11-05' }), '1 Nov – 5 Nov 2026');
-  assert.strictEqual(periodText({ label: 'custom period', start: null, end: null }), null);
+  assert.strictEqual(p('2026-11-29', '2026-11-29', 'today'), 'Today · 29 Nov 2026');
+  assert.strictEqual(p('2026-11-16', '2026-11-22', 'last week'), 'Last week · 16 Nov – 22 Nov 2026');
+  assert.strictEqual(p('2026-03-01', '2026-03-31', 'in March 2026'), 'In March 2026 · 1 Mar – 31 Mar 2026');
+  assert.strictEqual(p('2024-11-30', '2026-11-29', 'in the last 2 years'), 'In the last 2 years · 30 Nov 2024 – 29 Nov 2026');
+  assert.strictEqual(p('2025-12-29', '2026-01-04', 'in the last 7 days'), 'In the last 7 days · 29 Dec 2025 – 4 Jan 2026');
+  assert.strictEqual(p('2026-11-30', '2026-12-06', 'in the next 7 days'), 'In the next 7 days · 30 Nov – 6 Dec 2026');
+  assert.strictEqual(p('2026-11-01', '2026-11-05', 'from 1 Nov 2026 to 5 Nov 2026'), 'From 1 Nov 2026 to 5 Nov 2026');
+  assert.strictEqual(p('2026-11-01', '2026-11-05', ''), '1 Nov – 5 Nov 2026');
   assert.strictEqual(periodText(null), null);
 });
 
-test('question checks match the server limits', () => {
+test('question checks match the server limit of 500', () => {
+  assert.strictEqual(QUESTION_MAX, 500);
   assert.strictEqual(questionProblem('   '), 'Type a question first.');
-  assert.strictEqual(questionProblem('How much on food?'), null);
-  assert.strictEqual(questionProblem('x'.repeat(QUESTION_MAX)), null);
-  assert.match(questionProblem('x'.repeat(QUESTION_MAX + 1)), /1000/);
-  assert.strictEqual(STARTER_SUGGESTIONS.length, 4);
+  assert.strictEqual(questionProblem('How much did I spend this month?'), null);
+  assert.strictEqual(questionProblem('x'.repeat(500)), null);
+  assert.match(questionProblem('x'.repeat(501)), /500/);
+  assert.deepStrictEqual([...STARTER_SUGGESTIONS], SERVER_SUGGESTIONS);
 });
 
 test('errors read plainly', () => {
   assert.match(askErrorMessage('RATE_LIMIT_EXCEEDED', 'x'), /Wait a moment/);
   assert.match(askErrorMessage('REQUEST_TIMEOUT', 'x'), /too long/);
   assert.match(askErrorMessage('NETWORK_ERROR', 'x'), /connection/);
-  assert.strictEqual(askErrorMessage('SOMETHING_NEW', 'Server text'), 'Server text');
+  assert.match(askErrorMessage('VALIDATION_ERROR', 'x'), /500 characters/);
+  assert.strictEqual(askErrorMessage('SESSION_EXPIRED', 'Your session expired. Sign in again.'), 'Your session expired. Sign in again.');
+  assert.strictEqual(askErrorMessage('SOMETHING_NEW', ''), 'Something went wrong. Try again.');
 });
 
-test('screen readers hear the answer, the period and each figure', () => {
+test('screen readers hear the answer, the period, each figure and each count', () => {
   const text = answerAnnouncement(mapAskResponse(reply()), formatPaise);
   assert.ok(text.startsWith('You spent'));
-  assert.ok(text.includes('Period: Last week · 16 Nov – 22 Nov 2026.'));
-  assert.ok(text.includes(`Spent on Food & Dining: ${formatPaise(245000)}.`));
-  assert.ok(text.includes('Expenses: 4.'));
+  assert.ok(text.includes('Period: This month so far · 1 Nov – 29 Nov 2026.'));
+  assert.ok(text.includes(`Total spending: ${formatPaise(1234500)}.`));
+  assert.ok(text.includes(`Average per day: ${formatPaise(42569)}.`));
+  assert.ok(text.includes('Expenses: 9.'));
+  assert.ok(answerAnnouncement(mapAskResponse(FALLBACK), formatPaise).endsWith('Suggested questions follow.'));
 });
 
-test('askAssistant posts the trimmed question and maps the reply', async () => {
+test('askAssistant posts the trimmed question, maps the reply and keeps error messages', async () => {
   const original = fastApiClient.post;
   const seen = {};
   fastApiClient.post = async (endpoint, body) => {
@@ -206,21 +215,31 @@ test('askAssistant posts the trimmed question and maps the reply', async () => {
     return reply();
   };
   try {
-    const r = await askAssistant('  How much on food last week?  ');
+    const r = await askAssistant('  How much did I spend this month?  ');
     assert.strictEqual(seen.endpoint, '/api/v1/ai/ask');
-    assert.deepStrictEqual(seen.body, { question: 'How much on food last week?' });
-    assert.strictEqual(r.figures[0].paise, 245000);
+    assert.deepStrictEqual(seen.body, { question: 'How much did I spend this month?' });
+    assert.strictEqual(r.figures[0].amountPaise, 1234500);
     assert.ok(!('userId' in seen.body) && !('user_id' in seen.body), 'never sends a user id');
 
-    fastApiClient.post = async () => {
-      throw new ApiError('RATE_LIMIT_EXCEEDED', 'Too many requests', true);
+    const fail = (err) => {
+      fastApiClient.post = async () => {
+        throw err;
+      };
     };
-    await assert.rejects(askAssistant('hi'), (err) => err instanceof ApiError && /Wait a moment/.test(err.message) && err.isRetryable);
+    fail(new ApiError('RATE_LIMIT_EXCEEDED', 'Too many requests', true));
+    await assert.rejects(askAssistant('hi'), (e) => e instanceof ApiError && /Wait a moment/.test(e.message) && e.isRetryable);
 
-    fastApiClient.post = async () => {
-      throw new TypeError('boom');
-    };
-    await assert.rejects(askAssistant('hi'), (err) => err instanceof ApiError && err.code === 'ASK_FAILED');
+    fail(new ApiError('VALIDATION_ERROR', 'question: too long', false));
+    await assert.rejects(askAssistant('hi'), (e) => e.code === 'VALIDATION_ERROR' && /500 characters/.test(e.message));
+
+    fail(new ApiError('SESSION_EXPIRED', 'Your session expired. Sign in again.', false));
+    await assert.rejects(askAssistant('hi'), (e) => e.code === 'SESSION_EXPIRED' && e.message === 'Your session expired. Sign in again.');
+
+    fail(new ApiError('REQUEST_TIMEOUT', 'timeout', true));
+    await assert.rejects(askAssistant('hi'), (e) => /too long/.test(e.message));
+
+    fail(new TypeError('boom'));
+    await assert.rejects(askAssistant('hi'), (e) => e instanceof ApiError && e.code === 'ASK_FAILED');
   } finally {
     fastApiClient.post = original;
   }

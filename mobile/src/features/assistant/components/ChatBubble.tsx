@@ -2,8 +2,9 @@
  * One message in the assistant chat (T-58 / US-24).
  *
  * - Question: right-aligned, primary colour; "Not sent" when it failed.
- * - Answer: the text, the period it covers, the figures and up to five rows,
- *   all from the server. A screen reader reads the whole answer as one item.
+ * - Answer: the text, the period it covers, every money figure (label and ₹
+ *   amount) and every count, all from the server. A screen reader reads the
+ *   whole answer as one item.
  */
 
 import React from 'react';
@@ -83,64 +84,47 @@ export function ChatBubble({ message }: ChatBubbleProps) {
       {period ? (
         <View style={[styles.row, { gap: theme.spacing.xs }]}>
           <Ionicons name="calendar-outline" size={14} color={theme.colors.textSecondary} />
-          <AppText variant="caption" color="textSecondary">
+          <AppText variant="caption" color="textSecondary" style={styles.flex}>
             {period}
           </AppText>
         </View>
       ) : null}
 
       {reply.figures.length > 0 ? (
-        <View style={[styles.figures, { gap: theme.spacing.sm }]}>
-          {reply.figures.map((f) => (
-            <View
-              key={f.label}
-              style={[
-                styles.figure,
-                {
-                  backgroundColor: theme.colors.surfaceMuted,
-                  borderRadius: theme.radii.md,
-                  paddingHorizontal: theme.spacing.sm,
-                  paddingVertical: theme.spacing.xs,
-                },
-              ]}>
-              <AppText variant="caption" color="textSecondary">
-                {f.label}
-              </AppText>
-              <AppText variant={f.kind === 'money' ? 'money' : 'bodyStrong'}>
-                {f.kind === 'money' ? formatPaise(f.paise) : String(f.value)}
-              </AppText>
-            </View>
-          ))}
-        </View>
-      ) : null}
-
-      {reply.rows.length > 0 ? (
         <View>
-          {reply.rows.map((r, i) => (
+          {reply.figures.map((f, i) => (
             <View
-              key={`${i}-${r.label}`}
+              key={`${i}-${f.label}`}
               style={[
                 styles.listRow,
                 { gap: theme.spacing.sm, paddingVertical: theme.spacing.xs, borderTopColor: theme.colors.border },
               ]}>
-              <View style={styles.flex}>
-                <AppText variant="small">{r.label}</AppText>
-                {r.detail ? (
-                  <AppText variant="caption" color="textSecondary">
-                    {r.detail}
-                  </AppText>
-                ) : null}
-              </View>
-              <AppText variant="small">{formatPaise(r.paise)}</AppText>
+              <AppText variant="small" style={styles.flex}>
+                {f.label}
+              </AppText>
+              <AppText variant="bodyStrong">{formatPaise(f.amountPaise)}</AppText>
             </View>
           ))}
         </View>
       ) : null}
 
-      {!reply.grounded ? (
-        <AppText variant="caption" color="textSecondary">
-          Shown as a plain summary of your figures.
-        </AppText>
+      {reply.counts.length > 0 ? (
+        <View style={[styles.chips, { gap: theme.spacing.xs }]}>
+          {reply.counts.map((c, i) => (
+            <View
+              key={`${i}-${c.label}`}
+              style={{
+                backgroundColor: theme.colors.surfaceMuted,
+                borderRadius: theme.radii.pill,
+                paddingHorizontal: theme.spacing.sm,
+                paddingVertical: theme.spacing.xs,
+              }}>
+              <AppText variant="caption" color="textSecondary">
+                {`${c.label}: ${c.value}`}
+              </AppText>
+            </View>
+          ))}
+        </View>
       ) : null}
     </View>
   );
@@ -163,19 +147,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
-  figures: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-  },
-  figure: {
-    minWidth: 120,
-    flexGrow: 1,
-  },
   listRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     justifyContent: 'space-between',
     borderTopWidth: StyleSheet.hairlineWidth,
+  },
+  chips: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
   },
   flex: {
     flex: 1,
