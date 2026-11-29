@@ -13,7 +13,7 @@
  * The chip slides in/out with a subtle spring animation.
  */
 
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
@@ -48,8 +48,8 @@ export function SuggestionChip({
   disabled = false,
 }: SuggestionChipProps) {
   const theme = useTheme();
-  const slideAnim = useRef(new Animated.Value(0)).current;
-  const opacityAnim = useRef(new Animated.Value(0)).current;
+  const [slideAnim] = useState(() => new Animated.Value(0));
+  const [opacityAnim] = useState(() => new Animated.Value(0));
 
   const isVisible = isLoading || Boolean(suggestedCategoryId);
 
