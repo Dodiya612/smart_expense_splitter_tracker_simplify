@@ -21,7 +21,10 @@ connect_args = {
 # SQLAlchemy 2.0 async engine
 engine = create_async_engine(
     settings.DATABASE_URL,
-    echo=settings.DEBUG,
+    # T-63 (F-01): statements are echoed only with DEBUG and SQL_ECHO both on, and bound
+    # parameters (password hashes, token hashes, bill bytes) never reach logs or error text.
+    echo=settings.DEBUG and settings.SQL_ECHO,
+    hide_parameters=True,
     future=True,
     pool_pre_ping=True,
     connect_args=connect_args,

@@ -54,6 +54,7 @@ async def run_async_migrations() -> None:
         configuration,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        hide_parameters=True,  # T-63 (F-01): never put bound values in logs or errors
     )
 
     async with connectable.connect() as connection:
