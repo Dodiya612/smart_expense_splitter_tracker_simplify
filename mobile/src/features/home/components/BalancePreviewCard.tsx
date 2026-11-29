@@ -20,7 +20,7 @@ export function BalancePreviewCard({ balances }: BalancePreviewCardProps) {
 
   const a11yLabel = hasZeroBalances
     ? 'Balances overview. No balances to show yet.'
-    : `Balances overview. Sample data: you are owed ${formattedOwed}, you owe ${formattedOwe}.`;
+    : `Balances overview.${balances.isProvisional ? ' Provisional figures:' : ''} You are owed ${formattedOwed}, you owe ${formattedOwe}.`;
 
   return (
     <AppCard
@@ -35,6 +35,7 @@ export function BalancePreviewCard({ balances }: BalancePreviewCardProps) {
           <AppText variant="bodyStrong" color="textPrimary">
             Balances
           </AppText>
+          {balances.isProvisional ? (
           <View
             style={[
               styles.badge,
@@ -48,9 +49,10 @@ export function BalancePreviewCard({ balances }: BalancePreviewCardProps) {
             ]}
           >
             <AppText variant="caption" color="textSecondary">
-              Sample
+              Provisional
             </AppText>
           </View>
+          ) : null}
         </View>
       </View>
 
@@ -106,7 +108,9 @@ export function BalancePreviewCard({ balances }: BalancePreviewCardProps) {
       {/* ── Card Footer ────────────────────────────────────────── */}
       <View style={styles.cardFooter}>
         <AppText variant="caption" color="textSecondary">
-          Demo estimates · Real ledger balance calculation will sync in a future phase
+          {balances.isProvisional
+            ? 'Provisional figures · they update once all group expenses are loaded'
+            : 'Across all your groups, from the ledger'}
         </AppText>
       </View>
     </AppCard>

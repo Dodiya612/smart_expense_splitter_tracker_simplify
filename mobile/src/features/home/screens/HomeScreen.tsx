@@ -1,82 +1,53 @@
-import React, { useMemo } from 'react';
+/**
+ * Home dashboard (US-10): spent this month, you're owed, you owe, budget highlight
+ * and recent activity, all from the API through useDashboard. Every hook runs before
+ * any branch, so the hook order never changes between renders.
+ */
+
+import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
-import { AppText } from '@/components/ui/AppText';
-import { useTheme } from '@/theme';
-import type { DashboardSummary } from '../types';
-import {
-  MOCK_EMPTY_DASHBOARD_DATA,
-  MOCK_POPULATED_DASHBOARD_DATA,
-} from '../data/mockDashboardData';
-import { isDashboardEmpty } from '../utils/dashboardSummary';
-import { NotificationBell } from '@/features/notifications/components/NotificationBell';
+import { WakingUpBanner } from '@/components/ui/WakingUpBanner';
 import { AssistantButton } from '@/features/assistant/components/AssistantButton';
-import { ThisMonthHeader } from '../components/ThisMonthHeader';
+import { NotificationBell } from '@/features/notifications/components/NotificationBell';
+import { useTheme } from '@/theme';
 import { BalancePreviewCard } from '../components/BalancePreviewCard';
 import { BudgetPreviewCard } from '../components/BudgetPreviewCard';
-import { RecentExpensesCard } from '../components/RecentExpensesCard';
 import { DashboardEmptyState } from '../components/DashboardEmptyState';
+import { DashboardErrorState } from '../components/DashboardErrorState';
 import { DashboardSkeleton } from '../components/DashboardSkeleton';
-import { WakingUpBanner } from '@/components/ui/WakingUpBanner';
+import { RecentExpensesCard } from '../components/RecentExpensesCard';
+import { ThisMonthHeader } from '../components/ThisMonthHeader';
+import { useDashboard } from '../hooks/useDashboard';
+import { isDashboardEmpty } from '../utils/dashboardSummary';
 
-export interface HomeScreenProps {
-  initialData?: DashboardSummary;
-  isLoading?: boolean;
-  isWakingUp?: boolean;
-}
+const FALLBACK_ERROR = 'Something went wrong while loading your figures.';
 
-export function HomeScreen({ initialData, isLoading = false, isWakingUp = false }: HomeScreenProps = {}) {
+export function HomeScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ previewMode?: 'empty' | 'populated' | 'loading'; wakingUp?: string }>();
+  const { data, isLoading, isWakingUp, error, refetch } = useDashboard();
+  const retry = () => void refetch();
 
-  if (isLoading || params.previewMode === 'loading') {
-    return (
-      <ScreenContainer
-        scrollable
-        contentContainerStyle={[
-          styles.scrollContent,
-          {
-            paddingBottom: Math.max(insets.bottom, theme.spacing.md) + 88,
-            gap: theme.spacing.lg,
-          },
-        ]}
-      >
-        <View style={[styles.container, { gap: theme.spacing.lg }]}>
-          {(isWakingUp || params.wakingUp === 'true') && (
-            <WakingUpBanner visible={true} />
-          )}
-          <DashboardSkeleton />
-        </View>
-      </ScreenContainer>
+  const contentStyle = [
+    styles.scrollContent,
+    { paddingBottom: Math.max(insets.bottom, theme.spacing.md) + 88, gap: theme.spacing.lg },
+  ];
+
+  let body: React.ReactNode;
+  if (!data && isLoading) {
+    body = (
+      <>
+        {isWakingUp ? <WakingUpBanner visible /> : null}
+        <DashboardSkeleton />
+      </>
     );
-  }
-
-  // Determine active dataset: prop overrides param, param overrides default populated mock
-  const data = useMemo<DashboardSummary>(() => {
-    if (initialData) return initialData;
-    if (params.previewMode === 'empty') return MOCK_EMPTY_DASHBOARD_DATA;
-    return MOCK_POPULATED_DASHBOARD_DATA;
-  }, [initialData, params.previewMode]);
-
-  const isEmpty = isDashboardEmpty(data);
-
-  return (
-    <ScreenContainer
-      scrollable
-      contentContainerStyle={[
-        styles.scrollContent,
-        {
-          paddingBottom: Math.max(insets.bottom, theme.spacing.md) + 88,
-          gap: theme.spacing.lg,
-        },
-      ]}
-    >
-      <View style={[styles.container, { gap: theme.spacing.lg }]}>
-        {/* A. Dynamic This-Month Header */}
+  } else if (!data) {
+    body = <DashboardErrorState message={error?.message || FALLBACK_ERROR} onRetry={retry} />;
+  } else {
+    body = (
+      <>
         <ThisMonthHeader
           monthLabel={data.monthLabel}
           totalSpentPaise={data.totalSpentPaise}
@@ -87,53 +58,17 @@ export function HomeScreen({ initialData, isLoading = false, isWakingUp = false 
             </View>
           }
         />
-
-        {/* Dashboard-level demo notice when populated */}
-        {!isEmpty && (
-          <View
-            accessibilityRole="alert"
-            accessibilityLabel="Demo data notice: these figures are examples, not your actual expenses."
-            style={[
-              styles.demoNotice,
-              {
-                backgroundColor: theme.colors.surfaceMuted,
-                borderColor: theme.colors.border,
-                borderRadius: theme.radii.md,
-                paddingHorizontal: theme.spacing.md,
-                paddingVertical: theme.spacing.sm,
-                gap: 4,
-              },
-            ]}
-          >
-            <View style={[styles.demoNoticeHeader, { gap: theme.spacing.xs }]}>
-              <Ionicons name="information-circle-outline" size={16} color={theme.colors.info.text} />
-              <AppText
-                variant="caption"
-                color="textPrimary"
-                style={{ fontFamily: theme.fontFamily.semibold }}
-              >
-                Demo data
-              </AppText>
-            </View>
-            <AppText variant="caption" color="textSecondary">
-              These figures are examples, not your actual expenses, budgets, or balances.
-            </AppText>
-          </View>
-        )}
-
-        {/* B. Balances Preview Card (Presentational) */}
+        {error ? <DashboardErrorState compact message={error.message || FALLBACK_ERROR} onRetry={retry} /> : null}
         <BalancePreviewCard balances={data.balances} />
-
-        {/* C. Monthly Budget Preview Card (Presentational) */}
         <BudgetPreviewCard budget={data.budget} />
+        {isDashboardEmpty(data) ? <DashboardEmptyState /> : <RecentExpensesCard expenses={data.recentExpenses} />}
+      </>
+    );
+  }
 
-        {/* D / E. Recent Expenses (when populated) OR Meaningful Empty State */}
-        {isEmpty ? (
-          <DashboardEmptyState />
-        ) : (
-          <RecentExpensesCard expenses={data.recentExpenses} />
-        )}
-      </View>
+  return (
+    <ScreenContainer scrollable contentContainerStyle={contentStyle}>
+      <View style={[styles.container, { gap: theme.spacing.lg }]}>{body}</View>
     </ScreenContainer>
   );
 }
@@ -149,13 +84,5 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     width: '100%',
-  },
-  demoNotice: {
-    width: '100%',
-    borderWidth: 1,
-  },
-  demoNoticeHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
   },
 });
