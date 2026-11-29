@@ -31,6 +31,9 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "Smart Expense Splitter Backend"
     ENVIRONMENT: str = "development"
     DEBUG: bool = True
+    # Log every SQL statement (T-63, F-01). Off by default; takes effect only when DEBUG is
+    # also true. Bound parameters are never logged (the engine sets hide_parameters=True).
+    SQL_ECHO: bool = False
     VERSION: str = "0.1.0"
 
     # Database Configuration
