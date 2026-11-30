@@ -16,7 +16,7 @@ import { ApiError } from '@/services/api/types';
 import type { BillDraft, PickedBillImage } from '../types';
 import { mapScanResponse, scanErrorMessage } from '../utils/billDraft';
 
-/** OCR plus the line-item step can take a while on a slow network (server AI timeout is 4 s). */
+/** OCR plus the line-item step can take a while on a slow network (server AI timeout is 10 s). */
 export const SCAN_TIMEOUT_MS = 45_000;
 
 async function formFile(image: PickedBillImage): Promise<Blob> {

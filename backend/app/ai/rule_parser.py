@@ -89,6 +89,7 @@ TAX_KEYWORDS = [
     r"CGST",
     r"SGST",
     r"IGST",
+    r"GST",
     r"TAX",
 ]
 
@@ -99,6 +100,65 @@ PAYMENT_MODE_PATTERNS = [
     (re.compile(r"\b(?:NetBanking|Net\s*Banking|Online\s*Banking)\b", re.IGNORECASE), "NetBanking"),
     (re.compile(r"\b(?:Cash|Cash\s*Payment)\b", re.IGNORECASE), "Cash"),
 ]
+
+
+# OCR often misreads the rupee sign: as "R", "z", "?", "%", "·", "₴", "€" and similar.
+# A currency marker is therefore INR / Rs / ₹, a lone R or z stuck to the digits, or any
+# single symbol character. A leading "2" is NOT treated as a misread sign: that would
+# change real amounts.
+_CURRENCY = r"(?:INR|Rs\.?|₹|[Rz](?=\d)|[^\w\s(])?"
+# A money amount: 1,234.50 / 1234.50 / 1234. Not part of a longer number or word, and not a
+# percentage such as the 5 in "GST (5%)".
+_AMOUNT = r"(\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?![\d%])"
+# A line that is only an amount (with an optional misread currency sign).
+_AMOUNT_ONLY_LINE_RE = re.compile(rf"^\s*{_CURRENCY}\s?{_AMOUNT}\s*$")
+# A line that is only a small whole number (a quantity column).
+_QTY_ONLY_LINE_RE = re.compile(r"^\s*(\d{1,3}(?:\.\d+)?)\s*(?:x|X|nos?|pcs?)?\s*$")
+# How many lines after a label OCR may put its value (column layouts list labels first).
+_VALUE_LOOKAHEAD_LINES = 2
+
+
+def _to_float(raw: str) -> float | None:
+    try:
+        return float(raw.replace(",", ""))
+    except ValueError:
+        return None
+
+
+def _values_after(text: str, match: re.Match[str]) -> list[float]:
+    """Amounts that belong to one label occurrence.
+
+    Either the amount right after the label on the same line (as before), or, when nothing
+    follows the label on its line, the amount-only lines just below it: OCR of a column
+    layout often prints "Total" on one line and its value on a later one.
+    """
+    line_end = text.find("\n", match.end())
+    rest = text[match.end() : line_end if line_end != -1 else len(text)]
+    same = re.match(rf"[ \t]*{_CURRENCY}[ \t]?{_AMOUNT}", rest)
+    if same:
+        v = _to_float(same.group(1))
+        return [v] if v is not None and v > 0 else []
+    if rest.strip() or line_end == -1:
+        return []
+    values: list[float] = []
+    following = [ln for ln in text[line_end + 1 :].splitlines() if ln.strip()]
+    for ln in following[: _VALUE_LOOKAHEAD_LINES + 1]:
+        am = _AMOUNT_ONLY_LINE_RE.match(ln)
+        if am:
+            v = _to_float(am.group(1))
+            if v is not None and v > 0:
+                values.append(v)
+    return values
+
+
+def _amounts_after_label(text: str, label: str, *, last: bool) -> list[float]:
+    """Amounts for the first (or last) occurrence of a label that has any."""
+    matches = list(re.finditer(label, text, re.IGNORECASE))
+    for m in reversed(matches) if last else matches:
+        values = _values_after(text, m)
+        if values:
+            return values
+    return []
 
 
 @dataclass
@@ -143,6 +203,7 @@ class RuleParser:
         total_amt, conf_total = cls.extract_total(raw)
         subtotal = cls.extract_subtotal(raw)
         tax = cls.extract_tax(raw)
+        total_amt, conf_total = cls.reconcile_total(raw, total_amt, conf_total, subtotal, tax)
         payment_mode = cls.extract_payment_mode(raw)
         items, conf_items = cls.extract_items(lines)
         category = cls.suggest_category(merchant, raw)
@@ -299,46 +360,66 @@ class RuleParser:
     def extract_total(cls, text: str) -> tuple[float | None, float]:
         """Extract final payable total amount, filtering out subtotals and discounts."""
         for kw in TOTAL_KEYWORDS:
-            pattern = rf"\b{kw}\s*[:\-]?\s*(?:INR|Rs\.?|₹)?\s*([\d,]+\.?\d*)"
-            matches = list(re.finditer(pattern, text, re.IGNORECASE))
-            if matches:
-                # Use the last occurrence since grand total typically comes after subtotals
-                last_m = matches[-1]
-                try:
-                    val_str = last_m.group(1).replace(",", "")
-                    val = float(val_str)
-                    if val > 0:
-                        conf = 0.98 if "TOTAL" in kw or "NET" in kw else 0.90
-                        return val, conf
-                except ValueError:
-                    continue
-
+            values = _amounts_after_label(text, rf"\b{kw}[ \t]*[:\-]?", last=True)
+            if values:
+                conf = 0.98 if "TOTAL" in kw or "NET" in kw else 0.90
+                return values[0], conf
         return None, 0.0
+
+    @classmethod
+    def total_candidates(cls, text: str) -> list[float]:
+        """Every amount printed after the first total keyword that has one."""
+        for kw in TOTAL_KEYWORDS:
+            values = _amounts_after_label(text, rf"\b{kw}[ \t]*[:\-]?", last=True)
+            if values:
+                return values
+        return []
+
+    @classmethod
+    def reconcile_total(
+        cls,
+        text: str,
+        total: float | None,
+        conf: float,
+        subtotal: float | None,
+        tax: float | None,
+    ) -> tuple[float | None, float]:
+        """Fix a total that is smaller than the subtotal (the tax value picked by mistake).
+
+        In column layouts the value after "Total" can be the tax printed on the previous row.
+        A grand total is never below the subtotal, so when that happens the candidate equal to
+        subtotal + tax wins, otherwise the smallest candidate that is not below the subtotal.
+        """
+        if total is None or subtotal is None or total >= subtotal:
+            return total, conf
+        candidates = cls.total_candidates(text)
+        if tax is not None:
+            expected = round(subtotal + tax, 2)
+            for c in candidates:
+                if abs(c - expected) < 0.005:
+                    return c, 0.95
+        at_least_subtotal = sorted(c for c in candidates if c >= subtotal)
+        if at_least_subtotal:
+            return at_least_subtotal[0], 0.85
+        return total, conf
 
     @classmethod
     def extract_subtotal(cls, text: str) -> float | None:
         """Extract subtotal or taxable amount if present."""
         for kw in SUBTOTAL_KEYWORDS:
-            pattern = rf"\b{kw}\s*[:\-]?\s*(?:INR|Rs\.?|₹)?\s*([\d,]+\.?\d*)"
-            m = re.search(pattern, text, re.IGNORECASE)
-            if m:
-                try:
-                    return float(m.group(1).replace(",", ""))
-                except ValueError:
-                    continue
+            values = _amounts_after_label(text, rf"\b{kw}[ \t]*[:\-]?", last=False)
+            if values:
+                return values[0]
         return None
 
     @classmethod
     def extract_tax(cls, text: str) -> float | None:
         """Extract tax amount (CGST, SGST, IGST, VAT) if present."""
         for kw in TAX_KEYWORDS:
-            pattern = rf"\b{kw}\s*(?:@\s*[\d\.]+%|\([\d\.]+%\))?\s*[:\-]?\s*(?:INR|Rs\.?|₹)?\s*([\d,]+\.?\d*)"
-            m = re.search(pattern, text, re.IGNORECASE)
-            if m:
-                try:
-                    return float(m.group(1).replace(",", ""))
-                except ValueError:
-                    continue
+            label = rf"\b{kw}[ \t]*(?:@[ \t]*[\d\.]+%|\([\d\.]+%\))?[ \t]*[:\-]?"
+            values = _amounts_after_label(text, label, last=False)
+            if values:
+                return values[0]
         return None
 
     @classmethod
@@ -416,8 +497,88 @@ class RuleParser:
                             except ValueError:
                                 continue
 
+        if not items:
+            items = cls.extract_column_items(lines, end_re)
+
         conf = 0.92 if items else 0.0
         return items, conf
+
+    @classmethod
+    def extract_column_items(cls, lines: list[str], end_re: re.Pattern[str]) -> list[dict[str, Any]]:
+        """Items from OCR of a column layout, where each cell lands on its own line.
+
+            Item / Qty / Amount            (header, one word per line)
+            Whole Wheat Bread / 1 / ₹45.00  (name, quantity, amount on separate lines)
+
+        A name is followed by its numbers: the last one is the line amount and must look like
+        money (decimals or a currency sign); a leading whole number is the quantity, and a
+        middle one the unit price.
+        """
+        header_word = re.compile(
+            r"^(?:item|items|description|particulars|product|qty|quantity|rate|price|mrp|amount|amt)s?\.?$",
+            re.IGNORECASE,
+        )
+        start = None
+        for i, line in enumerate(lines):
+            if header_word.match(line.strip()):
+                block = [ln.strip().lower() for ln in lines[i : i + 4]]
+                if any(w in " ".join(block) for w in ("qty", "rate", "amount", "mrp", "price")):
+                    j = i
+                    while j < len(lines) and header_word.match(lines[j].strip()):
+                        j += 1
+                    start = j
+                    break
+        if start is None:
+            return []
+
+        items: list[dict[str, Any]] = []
+        i = start
+        while i < len(lines):
+            name = lines[i].strip()
+            if end_re.search(name) or name.startswith("==="):
+                break
+            if not re.search(r"[A-Za-z]", name) or _AMOUNT_ONLY_LINE_RE.match(name):
+                i += 1
+                continue
+            numbers: list[str] = []
+            j = i + 1
+            while j < len(lines) and len(numbers) < 3:
+                cell = lines[j].strip()
+                if _QTY_ONLY_LINE_RE.match(cell) or _AMOUNT_ONLY_LINE_RE.match(cell):
+                    numbers.append(cell)
+                    j += 1
+                else:
+                    break
+            i = j
+            if not numbers:
+                continue
+            amount_cell = _AMOUNT_ONLY_LINE_RE.match(numbers[-1])
+            looks_like_money = amount_cell is not None and (
+                "." in amount_cell.group(1) or not re.match(r"^\s*\d", numbers[-1])
+            )
+            if not looks_like_money or any(k in name.upper() for k in ("TOTAL", "TAX", "CESS", "VAT")):
+                continue
+            amount = _to_float(amount_cell.group(1))
+            if amount is None or amount <= 0:
+                continue
+            qty = 1.0
+            if len(numbers) >= 2:
+                q = _QTY_ONLY_LINE_RE.match(numbers[0])
+                if q:
+                    qty = _to_float(q.group(1)) or 1.0
+            unit_price = amount / qty if qty else amount
+            if len(numbers) == 3:
+                rate_cell = _AMOUNT_ONLY_LINE_RE.match(numbers[1])
+                rate = _to_float(rate_cell.group(1)) if rate_cell else None
+                if rate:
+                    unit_price = rate
+            items.append({
+                "item_name": name,
+                "quantity": qty,
+                "unit_price": round(unit_price, 2),
+                "total_price": amount,
+            })
+        return items
 
     @classmethod
     def suggest_category(cls, merchant: str | None, text: str) -> str:

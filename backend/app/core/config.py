@@ -121,7 +121,7 @@ class Settings(BaseSettings):
 
     # Groq LLM Configuration (US-26 / T-23)
     GROQ_API_KEY: str | None = None
-    GROQ_MODEL: str = "llama-3.1-8b-instant"
+    GROQ_MODEL: str = "openai/gpt-oss-20b"
 
     # AI Feature Flags and Daily Quotas (S2-AI-01)
     AI_ENABLED: bool = True
@@ -150,7 +150,7 @@ class Settings(BaseSettings):
     # Bill review (US-16 / T-54). The LLM only structures line items from the OCR text; every
     # number it returns must be printed on the bill. Off, no key or a timeout -> rule-parser items.
     BILL_LINE_ITEMS_LLM_ENABLED: bool = True
-    BILL_LINE_ITEMS_TIMEOUT_SECONDS: float = Field(default=4.0, gt=0, le=15)
+    BILL_LINE_ITEMS_TIMEOUT_SECONDS: float = Field(default=10.0, gt=0, le=15)
     # Bill images of deleted expenses, and scans never confirmed, are removed after this many
     # hours by an in-process task that runs at startup and then every interval.
     RECEIPT_CLEANUP_ENABLED: bool = True
