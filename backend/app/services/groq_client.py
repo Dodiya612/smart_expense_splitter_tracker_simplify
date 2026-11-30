@@ -18,6 +18,94 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
+# Reasoning models think before they answer, and that thinking counts against max_tokens.
+# For these, ask for short reasoning and add headroom so the answer itself is not cut off.
+REASONING_MODEL_PREFIXES: tuple[str, ...] = ("openai/gpt-oss",)
+REASONING_TOKEN_HEADROOM = 512
+
+
+def is_reasoning_model(model: str | None) -> bool:
+    return bool(model) and str(model).strip().lower().startswith(REASONING_MODEL_PREFIXES)
+
+
+def with_model_options(payload: dict[str, Any]) -> dict[str, Any]:
+    """Add the request options the configured model needs (returns the same dict)."""
+    if is_reasoning_model(payload.get("model")):
+        payload["reasoning_effort"] = "low"
+        if isinstance(payload.get("max_tokens"), int):
+            payload["max_tokens"] += REASONING_TOKEN_HEADROOM
+    return payload
+
+
+def groq_error_summary(response: Any) -> str:
+    """HTTP status plus Groq's error code and message.
+
+    Only the code and message are logged: Groq's error body can also carry the text the
+    model generated (built from the user's bill or question), which must not reach logs.
+    """
+    status = getattr(response, "status_code", "?")
+    try:
+        error = response.json().get("error") or {}
+    except Exception:  # noqa: BLE001 - body is not JSON
+        return f"HTTP {status}"
+    if not isinstance(error, dict):
+        return f"HTTP {status}"
+    code = str(error.get("code") or error.get("type") or "")[:60]
+    message = str(error.get("message") or "")[:160]
+    return f"HTTP {status} {code}: {message}".strip()
+
+
+def extract_json_object(text: str | None) -> Any:
+    """Parse a JSON object from a model reply, tolerating ``` fences or text around it."""
+    if not text or not isinstance(text, str):
+        return None
+    cleaned = text.strip()
+    if cleaned.startswith("```"):
+        cleaned = cleaned.strip("`")
+        if cleaned[:4].lower() == "json":
+            cleaned = cleaned[4:]
+        cleaned = cleaned.strip()
+    try:
+        return json.loads(cleaned)
+    except (ValueError, TypeError):
+        pass
+    start, end = cleaned.find("{"), cleaned.rfind("}")
+    if start == -1 or end <= start:
+        return None
+    try:
+        return json.loads(cleaned[start : end + 1])
+    except (ValueError, TypeError):
+        return None
+
+
+async def post_chat_completion(
+    url: str,
+    payload: dict[str, Any],
+    headers: dict[str, str],
+    timeout: float,
+    http_client: httpx.AsyncClient | None = None,
+) -> httpx.Response:
+    """POST a chat completion; retry once without JSON mode if Groq rejects it with 400.
+
+    Groq answers 400 (json_validate_failed) when a model's reply does not pass its JSON
+    check. The retry asks for plain text; callers parse it with extract_json_object.
+    """
+    with_model_options(payload)
+
+    async def _post(body: dict[str, Any]) -> httpx.Response:
+        if http_client is not None:
+            return await http_client.post(url, json=body, headers=headers, timeout=timeout)
+        async with httpx.AsyncClient(timeout=timeout) as client:
+            return await client.post(url, json=body, headers=headers)
+
+    response = await _post(payload)
+    if response.status_code == 400 and "response_format" in payload:
+        logger.warning("Groq rejected the JSON-mode request (%s); retrying without JSON mode", groq_error_summary(response))
+        retry_payload = {k: v for k, v in payload.items() if k != "response_format"}
+        response = await _post(retry_payload)
+    return response
+
+
 CANONICAL_CATEGORIES: list[str] = [
     "Bills & Utilities",
     "Education",
@@ -68,7 +156,7 @@ class GroqClient:
         self,
         api_key: str | None = None,
         model: str | None = None,
-        timeout: float = 2.0,
+        timeout: float = 5.0,
         base_url: str = "https://api.groq.com/openai/v1",
         http_client: httpx.AsyncClient | None = None,
     ) -> None:
@@ -119,7 +207,7 @@ class GroqClient:
                 {"role": "user", "content": user_content},
             ],
             "temperature": 0.0,
-            "max_tokens": 50,
+            "max_tokens": 60,
             "response_format": {"type": "json_object"},
         }
 
@@ -129,27 +217,16 @@ class GroqClient:
         }
 
         try:
-            if self._custom_client is not None:
-                response = await self._custom_client.post(
-                    f"{self.base_url}/chat/completions",
-                    json=payload,
-                    headers=headers,
-                    timeout=self.timeout,
-                )
-            else:
-                async with httpx.AsyncClient(timeout=self.timeout) as client:
-                    response = await client.post(
-                        f"{self.base_url}/chat/completions",
-                        json=payload,
-                        headers=headers,
-                    )
+            response = await post_chat_completion(
+                f"{self.base_url}/chat/completions",
+                payload,
+                headers,
+                self.timeout,
+                self._custom_client,
+            )
 
             if response.status_code != 200:
-                logger.warning(
-                    "Groq API returned HTTP status %s: %s",
-                    response.status_code,
-                    response.text[:200],
-                )
+                logger.warning("Groq category call failed (%s)", groq_error_summary(response))
                 return None
 
             data = response.json()
@@ -158,8 +235,10 @@ class GroqClient:
                 return None
 
             message_content = choices[0].get("message", {}).get("content", "")
-            parsed = json.loads(message_content)
-            raw_category = parsed.get("category", "").strip().lower()
+            parsed = extract_json_object(message_content)
+            if not isinstance(parsed, dict):
+                raise TypeError("reply is not a JSON object")
+            raw_category = str(parsed.get("category") or "").strip().lower()
 
             canonical = CATEGORY_LOOKUP.get(raw_category)
             if canonical:
@@ -199,15 +278,11 @@ class GroqClient:
             "Content-Type": "application/json",
         }
         try:
-            if self._custom_client is not None:
-                response = await self._custom_client.post(
-                    f"{self.base_url}/chat/completions", json=payload, headers=headers, timeout=self.timeout
-                )
-            else:
-                async with httpx.AsyncClient(timeout=self.timeout) as client:
-                    response = await client.post(f"{self.base_url}/chat/completions", json=payload, headers=headers)
+            response = await post_chat_completion(
+                f"{self.base_url}/chat/completions", payload, headers, self.timeout, self._custom_client
+            )
             if response.status_code != 200:
-                logger.warning("Groq assistant call returned HTTP status %s", response.status_code)
+                logger.warning("Groq assistant call failed (%s)", groq_error_summary(response))
                 return None
             choices = response.json().get("choices")
             if not choices:
@@ -257,9 +332,8 @@ class GroqClient:
         )
         if content is None:
             return None
-        try:
-            parsed = json.loads(content)
-        except json.JSONDecodeError:
+        parsed = extract_json_object(content)
+        if parsed is None:
             logger.warning("Groq tool selection was not valid JSON")
             return None
         return parsed if isinstance(parsed, dict) else None

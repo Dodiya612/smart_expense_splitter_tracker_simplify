@@ -31,8 +31,8 @@ The Category Suggestion API provides real-time, advisory expense categorization 
        ▼                               ▼
 [Return Local Result]       ┌────────────────────────────────────┐
 (source: "classifier"       │ Layer 3: Groq LLM Fallback         │
- or "history")              │ - Model: llama-3.1-8b-instant      │
-                            │ - Timeout: 2.0 seconds             │
+ or "history")              │ - Model: openai/gpt-oss-20b        │
+                            │ - Timeout: 5.0 seconds             │
                             │ - Zero data retention agreement    │
                             │ - Strict 12 canonical category map │
                             └──────────────────┬─────────────────┘
@@ -117,7 +117,7 @@ The Category Suggestion API provides real-time, advisory expense categorization 
 | Variable | Type | Default | Description |
 |---|---|---|---|
 | `GROQ_API_KEY` | `Optional[str]` | `None` | Groq API key for LLM fallback. If omitted, falls back safely to `KeywordRuleBaseline`. |
-| `GROQ_MODEL` | `str` | `llama-3.1-8b-instant` | Groq model identifier with zero data retention. |
+| `GROQ_MODEL` | `str` | `openai/gpt-oss-20b` | Groq model identifier with zero data retention. |
 | `AI_ENABLED` | `bool` | `True` | Global server switch to enable or disable all external AI invocations. When disabled, falls back to deterministic rules without consuming quota. |
 | `AI_QUOTA_CATEGORIZE_DAILY` | `int` | `50` | Maximum daily AI category classification calls per user. |
 | `AI_QUOTA_RECEIPT_DAILY` | `int` | `10` | Maximum daily receipt extraction calls per user. |
@@ -133,7 +133,7 @@ The Category Suggestion API provides real-time, advisory expense categorization 
    - Response source is `"classifier"` or `"history"`.
    - Protects user privacy, eliminates network egress, and ensures sub-millisecond latency.
 2. **Local ML Confidence $< 0.60$:**
-   - If `GROQ_API_KEY` is configured: Groq is queried via `httpx.AsyncClient` with a strict `2.0s` timeout.
+   - If `GROQ_API_KEY` is configured: Groq is queried via `httpx.AsyncClient` with a strict `5.0s` timeout.
    - Response is parsed and strictly validated against the 12 canonical categories. If valid, returned with `source="llm"`.
    - If Groq is not configured, times out, encounters a network drop, returns an HTTP error, or outputs a non-canonical category: falls back safely to `KeywordRuleBaseline.predict()` with `source="rule_fallback"`.
    - **Zero Crash Guarantee:** LLM or network failure will never crash the endpoint.

@@ -41,7 +41,7 @@ from app.schemas.budget_recommendation import (
     HistoricalMonthSpend,
 )
 from app.services.analytics_service import AnalyticsFilter, AnySelect, ledger_rows
-from app.services.groq_client import GroqClient
+from app.services.groq_client import GroqClient, post_chat_completion
 from app.services.settlement_service import IST
 
 logger = logging.getLogger("app.budget_recommendation")
@@ -286,8 +286,6 @@ async def generate_ai_explanation(
 
             start_t = time.perf_counter()
             try:
-                import httpx
-
                 url = f"{client.base_url}/chat/completions"
                 headers = {"Authorization": f"Bearer {client.api_key}", "Content-Type": "application/json"}
                 req_json = {
@@ -297,20 +295,9 @@ async def generate_ai_explanation(
                     "max_tokens": 80,
                 }
 
-                if client._custom_client is not None:
-                    response = await client._custom_client.post(
-                        url,
-                        headers=headers,
-                        json=req_json,
-                        timeout=client.timeout,
-                    )
-                else:
-                    async with httpx.AsyncClient(timeout=client.timeout) as http_client:
-                        response = await http_client.post(
-                            url,
-                            headers=headers,
-                            json=req_json,
-                        )
+                response = await post_chat_completion(
+                    url, req_json, headers, client.timeout, client._custom_client
+                )
                 latency_ms = (time.perf_counter() - start_t) * 1000.0
 
                 if response.status_code != 200:

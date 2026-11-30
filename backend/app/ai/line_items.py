@@ -12,7 +12,6 @@ the rule parser's items (T-47), which come straight from the text and pass the s
 
 from __future__ import annotations
 
-import json
 import logging
 import re
 from collections.abc import Awaitable, Callable
@@ -23,6 +22,11 @@ from typing import Any, Literal
 import httpx
 
 from app.core.config import settings
+from app.services.groq_client import (
+    extract_json_object,
+    groq_error_summary,
+    post_chat_completion,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -182,12 +186,12 @@ async def groq_line_items(ocr_text: str, *, http_client: httpx.AsyncClient | Non
     timeout = settings.BILL_LINE_ITEMS_TIMEOUT_SECONDS
     url = "https://api.groq.com/openai/v1/chat/completions"
     try:
-        if http_client is not None:
-            response = await http_client.post(url, json=payload, headers=headers, timeout=timeout)
-        else:
-            async with httpx.AsyncClient(timeout=timeout) as client:
-                response = await client.post(url, json=payload, headers=headers)
-        response.raise_for_status()
+        response = await post_chat_completion(url, payload, headers, timeout, http_client)
+        if response.status_code != 200:
+            logger.warning(
+                "Line-item LLM call failed (%s); using rule-parser items", groq_error_summary(response)
+            )
+            return None
         content = response.json()["choices"][0]["message"]["content"]
         return content if isinstance(content, str) else None
     except Exception as exc:  # noqa: BLE001 - the rule parser is the fallback
@@ -196,12 +200,7 @@ async def groq_line_items(ocr_text: str, *, http_client: httpx.AsyncClient | Non
 
 
 def _parse_llm_items(content: str | None) -> Any:
-    if not content:
-        return None
-    try:
-        data = json.loads(content)
-    except (ValueError, TypeError):
-        return None
+    data = extract_json_object(content)
     return data.get("items") if isinstance(data, dict) else None
 
 
