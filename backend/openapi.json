@@ -7678,12 +7678,33 @@
             ],
             "title": "Unitpricepaise",
             "description": "Unit price in integer paise, if it is on the bill."
+          },
+          "amountRupees": {
+            "type": "string",
+            "title": "Amountrupees",
+            "description": "Line amount in rupees for display, e.g. \"45.00\" (from amountPaise).",
+            "readOnly": true
+          },
+          "unitPriceRupees": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unitpricerupees",
+            "description": "Unit price in rupees for display (from unitPricePaise), if on the bill.",
+            "readOnly": true
           }
         },
         "type": "object",
         "required": [
           "name",
-          "amountPaise"
+          "amountPaise",
+          "amountRupees",
+          "unitPriceRupees"
         ],
         "title": "ReceiptLineItem",
         "description": "One line item read from the bill (T-54). Every number was checked against the OCR text."
@@ -7892,12 +7913,26 @@
               }
             ],
             "title": "Ocrengine"
+          },
+          "amountRupees": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amountrupees",
+            "description": "Bill total in rupees for display, e.g. \"156.45\" (from amountPaise).",
+            "readOnly": true
           }
         },
         "type": "object",
         "required": [
           "receiptId",
-          "fileSize"
+          "fileSize",
+          "amountRupees"
         ],
         "title": "ReceiptScanResponseData",
         "description": "Extracted receipt information returned to client. It is a draft: nothing is saved\nuntil the user confirms the expense (POST /expenses with receiptId)."
