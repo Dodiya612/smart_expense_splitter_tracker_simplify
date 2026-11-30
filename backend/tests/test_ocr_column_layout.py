@@ -326,3 +326,53 @@ def test_merchant_cell_repeated_in_the_footer_wins():
 
 def test_merchant_without_tabs_is_unchanged():
     assert RuleParser.extract_merchant(["CAFE BLUE", "Date: 05/11/2026"])[0] == "Cafe Blue"
+
+
+# ==============================================================================
+# Rupee display fields on the scan response
+# ==============================================================================
+
+
+@pytest.mark.parametrize(
+    ("paise", "rupees"),
+    [(15645, "156.45"), (4500, "45.00"), (5, "0.05"), (0, "0.00"), (123456789, "1234567.89"), (-250, "-2.50"), (None, None)],
+)
+def test_paise_to_rupees(paise, rupees):
+    from app.schemas.receipt import paise_to_rupees
+
+    assert paise_to_rupees(paise) == rupees
+
+
+def test_scan_response_shows_rupees_next_to_paise():
+    import uuid
+
+    from app.schemas.receipt import (
+        ReceiptLineItem,
+        ReceiptScanResponse,
+        ReceiptScanResponseData,
+    )
+
+    data = ReceiptScanResponseData(
+        receipt_id=uuid.uuid4(),
+        amount_minor=15645,
+        amount_paise=15645,
+        file_size=1,
+        items=[ReceiptLineItem(name="Milk (1 L)", amount_paise=5600, quantity="2", unit_price_paise=2800)],
+    )
+    body = ReceiptScanResponse(data=data).model_dump(mode="json", by_alias=True)["data"]
+    assert body["amountPaise"] == 15645  # unchanged: the app still reads paise
+    assert body["amountRupees"] == "156.45"
+    assert body["items"][0]["amountPaise"] == 5600
+    assert body["items"][0]["amountRupees"] == "56.00"
+    assert body["items"][0]["unitPriceRupees"] == "28.00"
+
+
+def test_scan_response_without_a_total_has_no_rupee_amount():
+    import uuid
+
+    from app.schemas.receipt import ReceiptScanResponse, ReceiptScanResponseData
+
+    data = ReceiptScanResponseData(receipt_id=uuid.uuid4(), file_size=1)
+    body = ReceiptScanResponse(data=data).model_dump(mode="json", by_alias=True)["data"]
+    assert body["amountPaise"] is None
+    assert body["amountRupees"] is None

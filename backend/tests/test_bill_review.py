@@ -271,7 +271,17 @@ async def test_scan_returns_paise_items_warnings_and_is_a_draft(
     assert data["isDraft"] is True
     assert data["amountPaise"] == 40950 and data["amountMinor"] == 40950
     assert data["itemsSource"] == "llm"
-    assert data["items"] == [{"name": "Cappuccino", "amountPaise": 24000, "quantity": "2", "unitPricePaise": 12000}]
+    assert data["items"] == [
+        {
+            "name": "Cappuccino",
+            "amountPaise": 24000,
+            "quantity": "2",
+            "unitPricePaise": 12000,
+            "amountRupees": "240.00",
+            "unitPriceRupees": "120.00",
+        }
+    ]
+    assert data["amountRupees"] == "409.50"
     codes = [w["code"] for w in data["warnings"]]
     assert "ITEMS_DROPPED" in codes and "LOW_CONFIDENCE" in codes
     assert "date" in data["lowConfidenceFields"]
