@@ -259,6 +259,77 @@
         }
       }
     },
+    "/api/v1/auth/google": {
+      "post": {
+        "tags": [
+          "Authentication"
+        ],
+        "summary": "Sign in with a Google ID token",
+        "description": "T-75: verifies the Google ID token (RS256 signature against Google's keys, audience = GOOGLE_CLIENT_ID, Google issuer, not expired, email verified), then finds the user by Google id, else by email (linking the Google id), else creates one without a password. Returns the same token pair as /auth/login. 503 when GOOGLE_CLIENT_ID is not set.",
+        "operationId": "google_sign_in_api_v1_auth_google_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleSignInRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limit exceeded (code RATE_LIMIT_EXCEEDED).",
+            "headers": {
+              "Retry-After": {
+                "description": "Seconds to wait before retrying (positive integer).",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1.0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Rate limiter unavailable (code RATE_LIMITER_UNAVAILABLE); the request was not processed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/refresh": {
       "post": {
         "tags": [
@@ -6673,6 +6744,35 @@
         "type": "object",
         "title": "ExpenseUpdate",
         "description": "Payload for updating an existing personal expense (supports partial updates)."
+      },
+      "GoogleSignInRequest": {
+        "properties": {
+          "idToken": {
+            "type": "string",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Idtoken"
+          },
+          "nonce": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 256,
+                "minLength": 16
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nonce"
+          }
+        },
+        "type": "object",
+        "required": [
+          "idToken"
+        ],
+        "title": "GoogleSignInRequest",
+        "description": "Body of POST /auth/google (T-75): the ID token from Google Identity Services."
       },
       "GroupBalancesResponse": {
         "properties": {

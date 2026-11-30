@@ -5,6 +5,7 @@ import {
   AuthResponse,
   ChangePasswordPayload,
   ChangePasswordResponse,
+  GoogleSignInPayload,
   LoginCredentials,
   SignupPayload,
 } from '@/services/api/types';
@@ -57,6 +58,16 @@ export class MockApiClient implements ApiClient {
         email: credentials.email.trim(),
       },
     };
+  }
+
+  /** T-75: Google sign-in needs the real backend to verify the token; mock mode refuses clearly. */
+  async googleSignIn(_payload: GoogleSignInPayload): Promise<AuthResponse> {
+    await sleep(config.mockApiLatencyMs);
+    throw new ApiError(
+      'GOOGLE_SIGN_IN_NOT_CONFIGURED',
+      'Google sign-in is not available in mock mode. Use email and password.',
+      false
+    );
   }
 
   async signup(payload: SignupPayload): Promise<AuthResponse> {

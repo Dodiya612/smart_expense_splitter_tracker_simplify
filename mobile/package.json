@@ -7,7 +7,9 @@
     "@expo/ui": "~57.0.23",
     "@expo/vector-icons": "^15.0.2",
     "expo": "~57.0.28",
-    "expo-constants": "~57.0.21",
+    "expo-auth-session": "~57.0.17",
+    "expo-constants": "~57.0.25",
+    "expo-crypto": "~57.0.4",
     "expo-device": "~57.0.2",
     "expo-font": "~57.0.4",
     "expo-image": "~57.0.5",
@@ -43,7 +45,7 @@
     "web": "expo start --web",
     "lint": "expo lint",
     "check:design": "node ./scripts/check-design.mjs",
-    "test": "node --loader ./scripts/test-loader.mjs --test ./scripts/test-validation.mjs ./scripts/test-dashboard-summary.mjs ./scripts/test-balances.mjs ./scripts/test-expense-history.mjs ./scripts/test-expense-detail.mjs ./scripts/test-expenses-api.mjs ./scripts/test-virtualization.mjs ./scripts/test-code-splitting.mjs ./scripts/test-dashboard-performance.mjs ./scripts/test-groups.mjs ./scripts/test-splits.mjs ./scripts/test-leave-group.mjs ./scripts/test-expense-submission.mjs ./scripts/test-notifications.mjs ./scripts/test-change-password.mjs ./scripts/test-analytics.mjs ./scripts/test-recurring.mjs ./scripts/test-assistant.mjs ./scripts/test-bills.mjs ./scripts/test-group-settings.mjs ./scripts/test-dashboard.mjs ./scripts/test-profile.mjs"
+    "test": "node --loader ./scripts/test-loader.mjs --test ./scripts/test-validation.mjs ./scripts/test-dashboard-summary.mjs ./scripts/test-balances.mjs ./scripts/test-expense-history.mjs ./scripts/test-expense-detail.mjs ./scripts/test-expenses-api.mjs ./scripts/test-virtualization.mjs ./scripts/test-code-splitting.mjs ./scripts/test-dashboard-performance.mjs ./scripts/test-groups.mjs ./scripts/test-splits.mjs ./scripts/test-leave-group.mjs ./scripts/test-expense-submission.mjs ./scripts/test-notifications.mjs ./scripts/test-change-password.mjs ./scripts/test-analytics.mjs ./scripts/test-recurring.mjs ./scripts/test-assistant.mjs ./scripts/test-bills.mjs ./scripts/test-group-settings.mjs ./scripts/test-dashboard.mjs ./scripts/test-profile.mjs ./scripts/test-google-sign-in.mjs"
   },
   "private": true
 }

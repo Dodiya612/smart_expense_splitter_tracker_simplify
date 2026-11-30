@@ -45,6 +45,15 @@ class RefreshTokenRequest(BaseSchema):
     refresh_token: str = Field(..., min_length=1)
 
 
+class GoogleSignInRequest(BaseSchema):
+    """Body of POST /auth/google (T-75): the ID token from Google Identity Services."""
+
+    id_token: str = Field(..., min_length=1, max_length=4096)
+    # The random value the app put in the Google request; when sent, the token's nonce
+    # claim must match it (stops a replayed token from another sign-in).
+    nonce: Optional[str] = Field(None, min_length=16, max_length=256)
+
+
 class LogoutRequest(BaseSchema):
     refresh_token: Optional[str] = None
 
