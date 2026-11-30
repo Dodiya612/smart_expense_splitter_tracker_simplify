@@ -4,9 +4,21 @@ import uuid
 from datetime import date
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, computed_field
 
 from app.schemas.common import BaseSchema
+
+
+def paise_to_rupees(paise: int | None) -> str | None:
+    """Integer paise as a rupee string with two decimals: 15645 -> "156.45".
+
+    Display only. The paise fields stay the source of truth for every calculation.
+    """
+    if paise is None:
+        return None
+    sign = "-" if paise < 0 else ""
+    whole, rest = divmod(abs(paise), 100)
+    return f"{sign}{whole}.{rest:02d}"
 
 
 class ReceiptLineItem(BaseSchema):
@@ -16,6 +28,16 @@ class ReceiptLineItem(BaseSchema):
     amount_paise: int = Field(..., description="Line amount in integer paise, as printed on the bill.")
     quantity: str | None = Field(None, description="Quantity as printed (e.g. '2'), if it is on the bill.")
     unit_price_paise: int | None = Field(None, description="Unit price in integer paise, if it is on the bill.")
+
+    @computed_field(description="Line amount in rupees for display, e.g. \"45.00\" (from amountPaise).")
+    @property
+    def amount_rupees(self) -> str:
+        return paise_to_rupees(self.amount_paise) or "0.00"
+
+    @computed_field(description="Unit price in rupees for display (from unitPricePaise), if on the bill.")
+    @property
+    def unit_price_rupees(self) -> str | None:
+        return paise_to_rupees(self.unit_price_paise)
 
 
 class ReceiptReviewWarning(BaseSchema):
@@ -36,6 +58,11 @@ class ReceiptScanResponseData(BaseSchema):
     merchant: str | None = None
     amount_minor: int | None = None
     amount_paise: int | None = Field(None, description="Same as amountMinor (integer paise).")
+
+    @computed_field(description="Bill total in rupees for display, e.g. \"156.45\" (from amountPaise).")
+    @property
+    def amount_rupees(self) -> str | None:
+        return paise_to_rupees(self.amount_paise if self.amount_paise is not None else self.amount_minor)
     expense_date: date | None = None
     category: str | None = None
     notes: str | None = None
