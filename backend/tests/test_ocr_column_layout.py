@@ -30,6 +30,18 @@ FRESHMART_OCR = (
     "Scan for digital receipt\nThank You for Shopping with FreshMart! V"
 )
 
+# The same bill photographed at an angle, as OCR.space returns it in table mode (isTable=true,
+# which the backend uses): row cells joined by tabs, values printed BEFORE their labels, and
+# "Subtotal" paired with the tax value.
+FRESHMART_TABLE_MODE_OCR = (
+    "GROCERY & DAILY NEEDS\tFreshMart\t\r\n12, Maple Avenue, Greenfield, Bengaluru - 560102\t\r\n"
+    "Ph: +91 98765 43210\t\r\nDate: 24 Oct 2026\t\r\nBill No.: FM-28473\tTime: 11:32 AM\t\r\n"
+    "Amount\t\r\nQty\t\r\nItem\t\r\n₹45.00\t\r\nWhole Wheat Bread\t1\t\r\n₹56.00\t\r\n1\t\r\n"
+    "Milk (1 L)\t\r\n₹48.00\t\r\n1\t\r\nBananas (1 Dozen)\t\r\n·149.00\t\r\nSubtotal\t·7.45\t\r\n"
+    "GST (5%)\t\r\n₹156.45\t\r\nTotal\t\r\nScan for digital receipt\t\r\n"
+    "Thank You for Shopping with FreshMart!"
+)
+
 
 # ==============================================================================
 # Rule parser
@@ -261,3 +273,56 @@ async def test_category_call_reads_fenced_json(monkeypatch):
 
 def test_default_model_is_one_groq_still_serves():
     assert type(settings).model_fields["GROQ_MODEL"].default == "openai/gpt-oss-20b"
+
+
+# ==============================================================================
+# Table mode / tilted photo
+# ==============================================================================
+
+
+def test_table_mode_text_from_a_tilted_photo():
+    r = RuleParser.parse_text(FRESHMART_TABLE_MODE_OCR, "ocr_space")
+    assert r.merchant == "FreshMart"
+    assert r.expense_date == date(2026, 10, 24)
+    assert r.total_amount == 156.45
+    assert r.amount_minor == 15645
+    assert r.subtotal == 149.00
+    assert r.tax == 7.45
+
+
+def test_table_mode_does_not_invent_items_from_scrambled_rows():
+    # Cells are out of order here, so a name can sit next to another row's amount. The rule
+    # parser must give no items rather than wrong ones (the LLM step reads these bills).
+    r = RuleParser.parse_text(FRESHMART_TABLE_MODE_OCR)
+    assert r.items == []
+
+
+def test_value_on_the_line_before_its_label():
+    assert RuleParser.extract_total("Paid by UPI\n₹512.00\nTotal\nThank you")[0] == 512.00
+
+
+def test_arithmetic_finds_the_total_when_no_label_has_a_value():
+    text = "Tea 20.00\nCoffee 30.00\nSub 50.00\nTax 2.50\nNet payable\n52.50"
+    total, conf, subtotal, tax = RuleParser.reconcile_with_arithmetic(text, None, 0.0, None, None)
+    assert (total, subtotal, tax) == (52.50, 50.00, 2.50)
+    assert conf > 0
+
+
+def test_arithmetic_leaves_consistent_values_alone():
+    text = "Subtotal 100.00\nGST 5.00\nTotal 105.00\nPaid 200.00\nChange 95.00"
+    r = RuleParser.parse_text(text)
+    assert (r.total_amount, r.subtotal, r.tax) == (105.00, 100.00, 5.00)
+
+
+def test_arithmetic_keeps_a_labelled_total_it_cannot_explain():
+    r = RuleParser.parse_text("Item A 10.00\nItem B 25.00\nTotal 40.00")
+    assert r.total_amount == 40.00
+
+
+def test_merchant_cell_repeated_in_the_footer_wins():
+    lines = ["GROCERY & DAILY NEEDS\tFreshMart", "Date: 24 Oct 2026", "Thanks for shopping at FreshMart"]
+    assert RuleParser.extract_merchant(lines, "\n".join(lines))[0] == "FreshMart"
+
+
+def test_merchant_without_tabs_is_unchanged():
+    assert RuleParser.extract_merchant(["CAFE BLUE", "Date: 05/11/2026"])[0] == "Cafe Blue"

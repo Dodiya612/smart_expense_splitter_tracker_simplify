@@ -148,7 +148,35 @@ def _values_after(text: str, match: re.Match[str]) -> list[float]:
             v = _to_float(am.group(1))
             if v is not None and v > 0:
                 values.append(v)
+    if values:
+        return values
+    # OCR of a tilted photo can put a row's value on the line BEFORE its label.
+    preceding = [ln for ln in text[: match.start()].splitlines() if ln.strip()]
+    if preceding:
+        am = _AMOUNT_ONLY_LINE_RE.match(preceding[-1])
+        if am:
+            v = _to_float(am.group(1))
+            if v is not None and v > 0:
+                values.append(v)
     return values
+
+
+# Amounts written with paise (e.g. 149.00): dates, phone and bill numbers never look like this.
+_PAISE_AMOUNT_RE = re.compile(rf"(?<![\w.,]){_CURRENCY}\s?(\d{{1,3}}(?:,\d{{2,3}})+\.\d{{2}}|\d+\.\d{{2}})(?![\d%])")
+
+
+def _printed_amounts(text: str) -> list[float]:
+    """Every amount with paise printed on the bill, in reading order (repeats kept)."""
+    values: list[float] = []
+    for m in _PAISE_AMOUNT_RE.finditer(text):
+        v = _to_float(m.group(1))
+        if v is not None and v > 0:
+            values.append(v)
+    return values
+
+
+def _same(a: float, b: float) -> bool:
+    return abs(a - b) < 0.005
 
 
 def _amounts_after_label(text: str, label: str, *, last: bool) -> list[float]:
@@ -198,12 +226,15 @@ class RuleParser:
         raw = text.strip()
         lines = [line.strip() for line in raw.splitlines() if line.strip()]
 
-        merchant, conf_merchant = cls.extract_merchant(lines)
+        merchant, conf_merchant = cls.extract_merchant(lines, raw)
         exp_date, conf_date = cls.extract_date(raw)
         total_amt, conf_total = cls.extract_total(raw)
         subtotal = cls.extract_subtotal(raw)
         tax = cls.extract_tax(raw)
         total_amt, conf_total = cls.reconcile_total(raw, total_amt, conf_total, subtotal, tax)
+        total_amt, conf_total, subtotal, tax = cls.reconcile_with_arithmetic(
+            raw, total_amt, conf_total, subtotal, tax
+        )
         payment_mode = cls.extract_payment_mode(raw)
         items, conf_items = cls.extract_items(lines)
         category = cls.suggest_category(merchant, raw)
@@ -251,10 +282,25 @@ class RuleParser:
         )
 
     @classmethod
-    def extract_merchant(cls, lines: list[str]) -> tuple[str | None, float]:
+    def extract_merchant(cls, lines: list[str], text: str | None = None) -> tuple[str | None, float]:
         """Extract merchant name from receipt header lines."""
         if not lines:
             return None, 0.0
+
+        # OCR table mode joins cells of one row with tabs ("GROCERY & DAILY NEEDS<TAB>FreshMart").
+        # Keep one cell: the one the bill repeats elsewhere ("Thank you for shopping with
+        # FreshMart"), otherwise the first.
+        full_text = text if text is not None else "\n".join(lines)
+        split_lines: list[str] = []
+        for line in lines:
+            cells = [c.strip() for c in line.split("\t") if c.strip()]
+            if len(cells) > 1:
+                rest = full_text.replace(line, " ", 1).lower()
+                repeated = [c for c in cells if len(c) > 2 and c.lower() in rest]
+                split_lines.append(repeated[0] if repeated else cells[0])
+            elif cells:
+                split_lines.append(cells[0])
+        lines = split_lines or lines
 
         # Discard decorative divider lines
         clean_lines = [
@@ -404,6 +450,44 @@ class RuleParser:
         return total, conf
 
     @classmethod
+    def reconcile_with_arithmetic(
+        cls,
+        text: str,
+        total: float | None,
+        conf: float,
+        subtotal: float | None,
+        tax: float | None,
+    ) -> tuple[float | None, float, float | None, float | None]:
+        """Use the bill's own sums when the labels and values were read out of order.
+
+        OCR of a tilted or table-style bill can pair a label with the wrong row's value. The
+        printed amounts still add up, though: a subtotal plus its tax gives the total. When
+        the labelled values do not add up, look for two printed amounts that sum to a third
+        and trust that triple. A total found this way must be the largest amount on the bill,
+        and a total read from its label is only replaced by that rule when none was found.
+        """
+        if total is not None and subtotal is not None and tax is not None and _same(subtotal + tax, total):
+            return total, conf, subtotal, tax
+
+        amounts = _printed_amounts(text)
+        distinct = sorted(set(amounts), reverse=True)
+        if len(distinct) < 3:
+            return total, conf, subtotal, tax
+
+        # Candidate grand totals: the labelled one first, otherwise the largest amount.
+        targets = [total] if total is not None else [distinct[0]]
+        for target in targets:
+            for i, a in enumerate(distinct):
+                if a >= target:
+                    continue
+                for b in distinct[i + 1 :]:
+                    if _same(a + b, target):
+                        # The larger part is the subtotal, the smaller one the tax.
+                        new_conf = conf if total is not None else 0.8
+                        return target, new_conf, a, b
+        return total, conf, subtotal, tax
+
+    @classmethod
     def extract_subtotal(cls, text: str) -> float | None:
         """Extract subtotal or taxable amount if present."""
         for kw in SUBTOTAL_KEYWORDS:
@@ -499,9 +583,29 @@ class RuleParser:
 
         if not items:
             items = cls.extract_column_items(lines, end_re)
+            if items and not cls._column_items_add_up(items, lines):
+                items = []
 
         conf = 0.92 if items else 0.0
         return items, conf
+
+    @classmethod
+    def _column_items_add_up(cls, items: list[dict[str, Any]], lines: list[str]) -> bool:
+        """Column items are only trusted when their sum is printed on the bill as well.
+
+        Reading cells line by line can pair a name with another row's amount; when that
+        happens the items no longer add up to the subtotal or total, so they are dropped.
+        """
+        printed = _printed_amounts("\n".join(lines))
+        used = [float(i["total_price"]) for i in items]
+        remaining = list(printed)
+        for u in used:
+            for k, p in enumerate(remaining):
+                if _same(p, u):
+                    del remaining[k]
+                    break
+        items_sum = round(sum(used), 2)
+        return any(_same(p, items_sum) for p in remaining)
 
     @classmethod
     def extract_column_items(cls, lines: list[str], end_re: re.Pattern[str]) -> list[dict[str, Any]]:
