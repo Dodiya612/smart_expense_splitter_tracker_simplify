@@ -51,6 +51,16 @@ export interface AuthResponse {
   tokens?: TokenBundle;
 }
 
+/**
+ * Payload for POST /api/v1/auth/google (T-75): the Google ID token and the random nonce
+ * the app put in the Google request (the backend checks the token's nonce claim). Never
+ * logged or cached.
+ */
+export interface GoogleSignInPayload {
+  idToken: string;
+  nonce?: string;
+}
+
 /** Payload for POST /api/v1/auth/change-password (T-50). Never logged or cached. */
 export interface ChangePasswordPayload {
   currentPassword: string;
@@ -102,6 +112,8 @@ export class ApiError extends Error {
 export interface ApiClient {
   login(credentials: LoginCredentials): Promise<AuthResponse>;
   signup(payload: SignupPayload): Promise<AuthResponse>;
+  /** T-75: exchange a Google ID token for the app's own token pair (same as login). */
+  googleSignIn(payload: GoogleSignInPayload): Promise<AuthResponse>;
   refresh(payload: RefreshTokenPayload): Promise<TokenBundle>;
   logout(payload?: LogoutPayload, accessToken?: string | null): Promise<void>;
   me(accessToken?: string | null): Promise<AuthUser>;

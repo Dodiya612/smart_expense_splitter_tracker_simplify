@@ -34,9 +34,17 @@ class User(Base):
         String(100),
         nullable=False,
     )
-    hashed_password: Mapped[str] = mapped_column(
+    # NULL for an account created with "Continue with Google" (T-75): it has no password.
+    hashed_password: Mapped[str | None] = mapped_column(
         String(255),
-        nullable=False,
+        nullable=True,
+    )
+    # T-75: the Google account id (ID token ``sub``) linked to this user, if any.
+    google_sub: Mapped[str | None] = mapped_column(
+        String(255),
+        unique=True,
+        index=True,
+        nullable=True,
     )
     is_active: Mapped[bool] = mapped_column(
         Boolean,

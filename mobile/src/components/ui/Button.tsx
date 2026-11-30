@@ -7,6 +7,7 @@ import {
   StyleSheet,
   ViewStyle,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '@/theme';
 import { AppText } from './AppText';
 
@@ -19,6 +20,8 @@ export interface ButtonProps extends Omit<PressableProps, 'style' | 'children'> 
   loading?: boolean;
   fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
+  /** Optional outline icon shown before the label (decorative; the label is what is read out). */
+  icon?: React.ComponentProps<typeof Ionicons>['name'];
 }
 
 export function Button({
@@ -28,6 +31,7 @@ export function Button({
   loading = false,
   fullWidth = false,
   style,
+  icon,
   accessibilityLabel,
   accessibilityHint,
   onPress,
@@ -117,12 +121,24 @@ export function Button({
       {loading ? (
         <ActivityIndicator size="small" color={getSpinnerColor()} />
       ) : (
-        <AppText
-          variant="bodyStrong"
-          color={getTextColor()}
-          style={styles.label}>
-          {label}
-        </AppText>
+        <>
+          {icon ? (
+            <Ionicons
+              name={icon}
+              size={18}
+              color={getSpinnerColor()}
+              style={{ marginRight: theme.spacing.sm }}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+            />
+          ) : null}
+          <AppText
+            variant="bodyStrong"
+            color={getTextColor()}
+            style={styles.label}>
+            {label}
+          </AppText>
+        </>
       )}
     </Pressable>
   );

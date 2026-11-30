@@ -8,6 +8,7 @@ import {
   type AuthUser,
   type ChangePasswordPayload,
   type ChangePasswordResponse,
+  type GoogleSignInPayload,
   type LoginCredentials,
   type LogoutPayload,
   type RefreshTokenPayload,
@@ -104,6 +105,7 @@ export class FastApiClient implements ApiClient {
       !options.skipAuthRefresh &&
       !endpoint.includes('/auth/login') &&
       !endpoint.includes('/auth/signup') &&
+      !endpoint.includes('/auth/google') &&
       !endpoint.includes('/auth/refresh')
     ) {
       try {
@@ -204,6 +206,22 @@ export class FastApiClient implements ApiClient {
         email: payload.email.trim(),
         password: payload.password,
       }),
+    });
+
+    if (data.tokens) {
+      await tokenStorage.saveTokens(data.tokens);
+    }
+    if (data.user) {
+      await tokenStorage.saveUser(data.user);
+    }
+
+    return data;
+  }
+
+  async googleSignIn(payload: GoogleSignInPayload): Promise<AuthResponse> {
+    const data = await this.executeRequest<AuthResponse>('/api/v1/auth/google', {
+      method: 'POST',
+      body: JSON.stringify({ idToken: payload.idToken, nonce: payload.nonce }),
     });
 
     if (data.tokens) {

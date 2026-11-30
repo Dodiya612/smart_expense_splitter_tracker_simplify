@@ -11,6 +11,7 @@ import {
   ApiError,
   AuthResponse,
   AuthUser,
+  GoogleSignInPayload,
   LoginCredentials,
   SignupPayload,
 } from '@/services/api/types';
@@ -22,6 +23,8 @@ export interface AuthContextValue {
   isLoading: boolean;
   login: (credentials: LoginCredentials) => Promise<AuthResponse>;
   signup: (payload: SignupPayload) => Promise<AuthResponse>;
+  /** T-75: sign in with a Google ID token; stores tokens exactly like login. */
+  loginWithGoogle: (payload: GoogleSignInPayload) => Promise<AuthResponse>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<void>;
 }
@@ -120,6 +123,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return response;
   }, []);
 
+  const loginWithGoogle = useCallback(async (payload: GoogleSignInPayload): Promise<AuthResponse> => {
+    const client = getApiClient();
+    const response = await client.googleSignIn(payload);
+    setUser(response.user);
+    return response;
+  }, []);
+
   const logout = useCallback(async (): Promise<void> => {
     try {
       const client = getApiClient();
@@ -143,6 +153,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     isLoading,
     login,
     signup,
+    loginWithGoogle,
     logout,
     refreshUser,
   };

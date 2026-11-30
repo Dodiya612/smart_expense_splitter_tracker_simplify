@@ -12,11 +12,1306 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Service Health Check
-         * @description Returns service liveness status and environment indicator for deployment health checks.
+         * Health Check
+         * @description Check the operational status of the API, maintenance state, and database connectivity.
          */
-        get: operations["check_health_api_v1_health_get"];
+        get: operations["health_check_api_v1_health_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Maintenance Banner Status
+         * @description Returns the maintenance banner configuration for client applications (US-35 / T-61).
+         */
+        get: operations["get_maintenance_status_api_v1_system_maintenance_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/signup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register a new user account (canonical) */
+        post: operations["signup_api_v1_auth_signup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register a new user account (alias) */
+        post: operations["register_api_v1_auth_register_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Authenticate user and issue token pair */
+        post: operations["login_api_v1_auth_login_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/google": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in with a Google ID token
+         * @description T-75: verifies the Google ID token (RS256 signature against Google's keys, audience = GOOGLE_CLIENT_ID, Google issuer, not expired, email verified), then finds the user by Google id, else by email (linking the Google id), else creates one without a password. Returns the same token pair as /auth/login. 503 when GOOGLE_CLIENT_ID is not set.
+         */
+        post: operations["google_sign_in_api_v1_auth_google_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Rotate refresh token and issue new access token */
+        post: operations["refresh_token_api_v1_auth_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke refresh token or user sessions */
+        post: operations["logout_api_v1_auth_logout_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Retrieve current authenticated user profile */
+        get: operations["get_me_api_v1_auth_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List active sessions for the authenticated user */
+        get: operations["list_active_sessions_api_v1_auth_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke an active session belonging to the authenticated user */
+        delete: operations["revoke_session_api_v1_auth_sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/change-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the authenticated user's password and sign out every other device
+         * @description Verify the current password, store the new one and revoke every other session.
+         *
+         *     Only the authenticated user's own password can change: the account comes from the
+         *     validated access token, never from the request body. In ONE transaction it:
+         *
+         *     * locks the user row and verifies ``current_password`` against the locked hash;
+         *     * stores the Argon2id hash of the new password and increments ``token_version``, which
+         *       makes every access token issued before now invalid on its next use (all devices);
+         *     * revokes every unrevoked refresh token of the user: other devices can no longer
+         *       refresh, and this device's refresh token is rotated within its family.
+         *
+         *     This device gets a fresh token pair in the response and stays signed in. The
+         *     ``password_changed`` notice is stored only after the commit succeeds.
+         */
+        post: operations["change_password_api_v1_auth_change_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List personal expenses
+         * @description Returns a paginated list of personal expenses owned by the authenticated user with search and multi-filter support. Soft-deleted records are automatically excluded.
+         */
+        get: operations["list_expenses_endpoint_api_v1_expenses_get"];
+        put?: never;
+        /**
+         * Create a personal expense
+         * @description Creates a new personal expense record for the authenticated user. Supports idempotent retries via the Idempotency-Key header.
+         */
+        post: operations["create_expense_endpoint_api_v1_expenses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses/totals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get personal expense spending totals
+         * @description Calculates the total spending amount in integer paise for active personal expenses. Soft-deleted expenses are strictly excluded.
+         */
+        get: operations["get_expense_totals_endpoint_api_v1_expenses_totals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/expenses/{expense_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve an expense by ID
+         * @description Retrieves a single personal expense owned by the authenticated user. Accessing another user's expense or a deleted expense returns 404.
+         */
+        get: operations["get_expense_endpoint_api_v1_expenses__expense_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Soft delete an expense
+         * @description Marks a personal expense as soft-deleted. The record remains stored in the database for auditability, but is excluded from ordinary queries and spending totals.
+         */
+        delete: operations["delete_expense_endpoint_api_v1_expenses__expense_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update an existing expense
+         * @description Updates fields of an existing personal expense with optimistic concurrency. The client must supply the known version in the request body or via the If-Match header. Returns 409 Conflict if the version is stale.
+         */
+        patch: operations["update_expense_endpoint_api_v1_expenses__expense_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/expenses/{expense_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a soft-deleted expense
+         * @description Restores a previously soft-deleted personal expense, making it visible again in ordinary listings and spending totals.
+         */
+        post: operations["restore_expense_endpoint_api_v1_expenses__expense_id__restore_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/receipts/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan and process a receipt bill image
+         * @description Uploads a receipt image (JPEG or PNG), validates magic bytes, strips EXIF/GPS, compresses below 1 MB, stores privately under a random key, checks daily AI quota, and runs extraction. The result is a draft for the review screen (T-54): line items whose numbers are all printed on the bill, warnings, and the fields to highlight. Nothing is saved as an expense until the user confirms (POST /expenses with receiptId); an unconfirmed scan is deleted after 24 hours.
+         */
+        post: operations["scan_receipt_endpoint_api_v1_receipts_scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/receipts/{receipt_id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Retrieve receipt image content
+         * @description Retrieves the stored receipt image bytes. Accessible only by the receipt owner. Returns 404 for unauthorized users.
+         */
+        get: operations["get_receipt_image_endpoint_api_v1_receipts__receipt_id__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List current user's groups
+         * @description List all active groups that the authenticated user is a member of.
+         */
+        get: operations["list_groups_api_v1_groups_get"];
+        put?: never;
+        /**
+         * Create a new group
+         * @description Supports idempotent retries via the Idempotency-Key header. A replayed response does not repeat the join code (codes are stored only as hashes); generate a new one if needed.
+         */
+        post: operations["create_group_api_v1_groups_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/join": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Join group with code
+         * @description Join a group using a valid, unexpired, and unrevoked join code.
+         *     Prevents duplicate active memberships.
+         */
+        post: operations["join_group_api_v1_groups_join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{group_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get group details
+         * @description Fetch group details and member list. Restricted to group members and admins.
+         */
+        get: operations["get_group_api_v1_groups__group_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a group without history (admins only)
+         * @description Deletes a group that has no expenses, settlements or recurring rules.
+         *     409 GROUP_HAS_UNSETTLED_BALANCES or GROUP_HAS_HISTORY otherwise: archive it instead.
+         */
+        delete: operations["delete_group_api_v1_groups__group_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename a group or change its description (admins only)
+         * @description Admins change the name and/or description; other members are notified (US-21).
+         */
+        patch: operations["update_group_api_v1_groups__group_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/groups/{group_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a group (admins only)
+         * @description Hides the group from every list while keeping all of its history (US-21).
+         */
+        post: operations["archive_group_api_v1_groups__group_id__archive_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{group_id}/join-code": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Generate or rotate join code
+         * @description Owner/admin generates a new cryptographically secure 8-character join code.
+         *     Revokes any previously active join codes for this group.
+         */
+        post: operations["generate_join_code_api_v1_groups__group_id__join_code_post"];
+        /**
+         * Revoke join code
+         * @description Owner/admin revokes the active join code for this group.
+         */
+        delete: operations["revoke_join_code_api_v1_groups__group_id__join_code_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{group_id}/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List group invitations
+         * @description Owner/admin lists all invitations issued for this group.
+         */
+        get: operations["list_group_invitations_api_v1_groups__group_id__invitations_get"];
+        put?: never;
+        /**
+         * Invite a member
+         * @description Owner/admin creates an in-app invitation for a user by email, phone, or user_id.
+         */
+        post: operations["invite_member_api_v1_groups__group_id__invitations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{group_id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a group member, or leave the group
+         * @description Owner/admin removes a member from the group (status 'removed').
+         *     Any active member may pass their own user ID to leave (status 'left').
+         *     The group owner can be neither removed nor leave.
+         *     Both are soft changes, so financial history is preserved.
+         */
+        delete: operations["remove_member_api_v1_groups__group_id__members__user_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Promote a member to co-admin or demote a co-admin (admins only)
+         * @description The owner is never demoted and at least one admin always remains (400 / 409).
+         *     Asking for the role the member already has changes nothing and returns 200.
+         */
+        patch: operations["change_member_role_api_v1_groups__group_id__members__user_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/groups/{group_id}/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List shared expenses of group
+         * @description List all shared expenses for this group, ordered from newest to oldest. Supports keyset pagination (US-35).
+         */
+        get: operations["list_shared_expenses_api_v1_groups__group_id__expenses_get"];
+        put?: never;
+        /**
+         * Add a shared expense to group
+         * @description Supports idempotent retries via the Idempotency-Key header.
+         */
+        post: operations["create_shared_expense_api_v1_groups__group_id__expenses_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{group_id}/balances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get group balances and suggested settlements
+         * @description Net position per member (expenses and settlements) and simplified transfers,
+         *     computed only by the pure ledger engine. Non-members get 404.
+         */
+        get: operations["get_group_balances_api_v1_groups__group_id__balances_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{group_id}/balances/simplified": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get simplified repayment suggestions
+         * @description Greedy 'who pays whom' suggestions from ledger.simplify(). Non-members get 404.
+         */
+        get: operations["get_simplified_repayments_api_v1_groups__group_id__balances_simplified_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{group_id}/settlements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List settlements of group
+         * @description List all settlements recorded in this group, newest first. Non-members get 404.
+         */
+        get: operations["list_settlements_api_v1_groups__group_id__settlements_get"];
+        put?: never;
+        /**
+         * Record a full or partial settlement
+         * @description Records that one member repaid another. Never counted as spending or income. Supports idempotent retries via the Idempotency-Key header.
+         */
+        post: operations["create_settlement_api_v1_groups__group_id__settlements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/groups/{group_id}/expenses/{expense_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get shared expense details
+         * @description Fetch details of a single shared expense including payments, shares, and current version.
+         */
+        get: operations["get_shared_expense_api_v1_groups__group_id__expenses__expense_id__get"];
+        /**
+         * Update a shared expense (full)
+         * @description Full update alias for shared expense.
+         */
+        put: operations["update_shared_expense_put_api_v1_groups__group_id__expenses__expense_id__put"];
+        post?: never;
+        /**
+         * Delete a shared expense
+         * @description Soft-delete a shared expense with optimistic concurrency and balance recalculation.
+         *     Only the original expense creator or a group admin can delete.
+         *     Preserves audit history and dispatches notifications to group members only after commit.
+         */
+        delete: operations["delete_shared_expense_api_v1_groups__group_id__expenses__expense_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Update a shared expense
+         * @description Update an existing shared expense with optimistic concurrency and balance recalculation.
+         *     Only the original expense creator or a group admin can edit.
+         *     Recalculates group member balances and stores before-and-after audit logs atomically.
+         *     Sends notifications to all active members only after commit.
+         */
+        patch: operations["update_shared_expense_api_v1_groups__group_id__expenses__expense_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/groups/{group_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get group transaction and audit history
+         * @description Retrieve full audit log and transaction history for this group.
+         */
+        get: operations["get_group_history_api_v1_groups__group_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List pending invitations for current user
+         * @description List pending in-app invitations addressed to the current authenticated user.
+         */
+        get: operations["list_my_invitations_api_v1_invitations_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/{invitation_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an invitation
+         * @description Accept an in-app invitation and join the group as an active member.
+         *     The invitation must belong to the authenticated user and be in pending status.
+         */
+        post: operations["accept_invitation_api_v1_invitations__invitation_id__accept_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invitations/{invitation_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline an invitation
+         * @description Decline an in-app invitation.
+         *     The invitation status transitions to declined.
+         */
+        post: operations["decline_invitation_api_v1_invitations__invitation_id__decline_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/category-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Suggest expense category
+         * @description Suggests an expense category for a given description and optional merchant using a 3-layer pipeline (user history -> local ML classifier -> Groq LLM fallback).
+         */
+        post: operations["suggest_category_endpoint_api_v1_ai_category_suggestion_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/category-suggestion/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit category suggestion feedback
+         * @description Records user confirmation or manual category override. Persists the feedback and updates the user's historical profile for future personalization.
+         */
+        post: operations["feedback_endpoint_api_v1_ai_category_suggestion_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask the expense assistant
+         * @description Answers a question about the signed-in user's own spending. A language model (or, without one, an offline parser) picks one of eight fixed query tools; every figure comes from the analytics service, dates are resolved in Asia/Kolkata, and a grounding guard keeps any number the tools did not return out of the answer. Questions it cannot answer, AI switched off, or the daily quota used up return a fallback with suggested questions (still HTTP 200).
+         */
+        post: operations["ask_assistant_endpoint_api_v1_ai_ask_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Spending summary for a date range
+         * @description Your share and cash paid in the range, how many expenses, and what you are owed / owe now.
+         */
+        get: operations["get_summary_api_v1_analytics_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Spending over time
+         * @description Share and cash paid per day, week (Monday–Sunday) or month, with running totals. Empty buckets are included as 0.
+         */
+        get: operations["get_trends_api_v1_analytics_trends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Spending by category
+         * @description Share and cash paid per category in the range, largest share first.
+         */
+        get: operations["get_categories_api_v1_analytics_categories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics-tools/daily-spending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daily spending summary (today) */
+        get: operations["daily_spending_api_v1_analytics_tools_daily_spending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics-tools/weekly-spending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Weekly spending summary (current ISO week) */
+        get: operations["weekly_spending_api_v1_analytics_tools_weekly_spending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics-tools/monthly-spending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Monthly spending summary (current calendar month) */
+        get: operations["monthly_spending_api_v1_analytics_tools_monthly_spending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics-tools/group-spending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Spending summary for a specific group */
+        get: operations["group_spending_api_v1_analytics_tools_group_spending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics-tools/total-spending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Overall spending summary (the last two years)
+         * @description All time, capped at the longest range the analytics service accepts: the 731 days ending today (Asia/Kolkata).
+         */
+        get: operations["total_spending_api_v1_analytics_tools_total_spending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics-tools/daily-trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Daily trends for the past 30 days */
+        get: operations["daily_trends_api_v1_analytics_tools_daily_trends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics-tools/weekly-trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Weekly trends for the past 12 weeks */
+        get: operations["weekly_trends_api_v1_analytics_tools_weekly_trends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/analytics-tools/monthly-trends": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Monthly trends for the past 12 months */
+        get: operations["monthly_trends_api_v1_analytics_tools_monthly_trends_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recurring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my recurring expense rules
+         * @description Your rules with their status and next run date, newest first.
+         */
+        get: operations["list_rules_api_v1_recurring_get"];
+        put?: never;
+        /**
+         * Create a recurring expense rule
+         * @description Creates a daily, weekly, monthly or yearly rule (personal, or a group expense with its split). The first occurrence is start_date. Supports idempotent retries via the Idempotency-Key header (a replay adds X-Idempotent-Replay: true).
+         */
+        post: operations["create_rule_api_v1_recurring_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recurring/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a recurring expense rule */
+        get: operations["get_rule_api_v1_recurring__rule_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a recurring expense rule (future occurrences only)
+         * @description Changes amount, category, description, notes, merchant, payment mode, end date or (group rules) split. Expenses already created are not modified. A cancelled rule cannot be edited.
+         */
+        patch: operations["update_rule_api_v1_recurring__rule_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/recurring/{rule_id}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause a recurring expense rule
+         * @description No occurrences and no reminders are produced while paused.
+         */
+        post: operations["pause_rule_api_v1_recurring__rule_id__pause_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recurring/{rule_id}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a paused recurring expense rule
+         * @description Continues from the next scheduled date on or after today; the paused period is not back-filled.
+         */
+        post: operations["resume_rule_api_v1_recurring__rule_id__resume_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recurring/{rule_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a recurring expense rule (final) */
+        post: operations["cancel_rule_api_v1_recurring__rule_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/recurring/{rule_id}/occurrences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Occurrence history of a recurring expense rule
+         * @description Each handled date with the created expense id, or the reason it was skipped. Newest first.
+         */
+        get: operations["list_occurrences_api_v1_recurring__rule_id__occurrences_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List my budgets with current-period progress
+         * @description Your active budgets, oldest first. Each shows spending (your share of every expense, never cash paid or settlements) for the current week (Monday to Sunday) or calendar month in Asia/Kolkata.
+         */
+        get: operations["list_budgets_api_v1_budgets_get"];
+        put?: never;
+        /**
+         * Create a budget
+         * @description A weekly or monthly limit, overall (omit categoryId) or for one category. At most one active budget per period and category (409 BUDGET_EXISTS). Alerts are sent at 80% and 100%, each once per period. Supports idempotent retries via the Idempotency-Key header (a replay adds X-Idempotent-Replay: true).
+         */
+        post: operations["create_budget_api_v1_budgets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/budgets/recommend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get an AI budget goal recommendation
+         * @description Calculates a recommended budget based on the last 3 completed calendar months of spending (user's allocated share only, excluding settlements and deleted expenses). Trims one-off transaction spikes, applies the requested savings target (0%, 5%, or 10%), and rounds to the nearest ₹100. Returns the full calculation figures and an explanation. Advisory-only: never creates or modifies a budget.
+         */
+        post: operations["recommend_budget_api_v1_budgets_recommend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/budgets/{budget_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a budget with current-period progress */
+        get: operations["get_budget_api_v1_budgets__budget_id__get"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete a budget
+         * @description The budget stops being tracked and its period and category can be budgeted again.
+         */
+        delete: operations["delete_budget_api_v1_budgets__budget_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a budget's limit
+         * @description Only limitPaise can change; period, category, ownership and unknown fields are 422 (delete the budget and create a new one instead). A lower limit can send an alert at once; a higher limit never takes back an alert already sent this period.
+         */
+        patch: operations["update_budget_api_v1_budgets__budget_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List my notifications (newest first) */
+        get: operations["list_notifications_api_v1_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/unread-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Number of my unread notifications */
+        get: operations["unread_count_api_v1_notifications_unread_count_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Mark all my notifications as read */
+        patch: operations["mark_all_read_api_v1_notifications_read_all_patch"];
+        trace?: never;
+    };
+    "/api/v1/notifications/{notification_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Mark one of my notifications as read */
+        patch: operations["mark_read_api_v1_notifications__notification_id__read_patch"];
+        trace?: never;
+    };
+    "/api/v1/ocr/ocr-draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a draft receipt from a bill photo
+         * @description Runs OCR on the uploaded image and returns a draft receipt. Nothing is persisted until the draft is confirmed.
+         */
+        post: operations["ocr_draft_api_v1_ocr_ocr_draft_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ocr/ocr-confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm and persist a draft receipt
+         * @description Takes the draft data (merchant, date, total) and creates a persisted receipt record.
+         */
+        post: operations["ocr_confirm_api_v1_ocr_ocr_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/notification-preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get my notification settings */
+        get: operations["get_preferences_api_v1_notification_preferences_get"];
+        /** Update my notification settings */
+        put: operations["update_preferences_api_v1_notification_preferences_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -28,84 +1323,2349 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /**
-         * ErrorDetails
-         * @description Detailed error payload.
-         */
-        ErrorDetails: {
+        /** AnalyticsCategoriesResponse */
+        AnalyticsCategoriesResponse: {
             /**
-             * Code
-             * @description Machine-readable error code (e.g. VALIDATION_ERROR, NOT_FOUND).
-             * @example VALIDATION_ERROR
+             * From Date
+             * Format: date
+             * @description First day of the range (inclusive), Asia/Kolkata.
              */
+            from_date: string;
+            /**
+             * To Date
+             * Format: date
+             * @description Last day of the range (inclusive), Asia/Kolkata.
+             */
+            to_date: string;
+            /**
+             * Timezone
+             * @description Time zone the dates are in.
+             * @default Asia/Kolkata
+             */
+            timezone: string;
+            /**
+             * Group Id
+             * @description When set, only expenses of this group (personal expenses excluded).
+             */
+            group_id?: string | null;
+            /**
+             * Categories
+             * @description Sorted by share_paise, then cash_paid_paise (both descending), then name.
+             */
+            categories: components["schemas"]["CategoryBreakdownItem"][];
+            /** Total Share Paise */
+            total_share_paise: number;
+            /** Total Cash Paid Paise */
+            total_cash_paid_paise: number;
+        };
+        /** AnalyticsSummaryResponse */
+        AnalyticsSummaryResponse: {
+            /**
+             * From Date
+             * Format: date
+             * @description First day of the range (inclusive), Asia/Kolkata.
+             */
+            from_date: string;
+            /**
+             * To Date
+             * Format: date
+             * @description Last day of the range (inclusive), Asia/Kolkata.
+             */
+            to_date: string;
+            /**
+             * Timezone
+             * @description Time zone the dates are in.
+             * @default Asia/Kolkata
+             */
+            timezone: string;
+            /**
+             * Group Id
+             * @description When set, only expenses of this group (personal expenses excluded).
+             */
+            group_id?: string | null;
+            /**
+             * Share Paise
+             * @description Your spending in the range: your share of every expense.
+             */
+            share_paise: number;
+            /**
+             * Cash Paid Paise
+             * @description What you actually paid in the range.
+             */
+            cash_paid_paise: number;
+            /**
+             * Expense Count
+             * @description Expenses in the range you have a share in or paid for.
+             */
+            expense_count: number;
+            /**
+             * Owed To You Paise
+             * @description Current total others owe you across your groups (ledger engine; not limited to the range).
+             */
+            owed_to_you_paise: number;
+            /**
+             * You Owe Paise
+             * @description Current total you owe across your groups (ledger engine; not limited to the range).
+             */
+            you_owe_paise: number;
+        };
+        /** AnalyticsTrendsResponse */
+        AnalyticsTrendsResponse: {
+            /**
+             * From Date
+             * Format: date
+             * @description First day of the range (inclusive), Asia/Kolkata.
+             */
+            from_date: string;
+            /**
+             * To Date
+             * Format: date
+             * @description Last day of the range (inclusive), Asia/Kolkata.
+             */
+            to_date: string;
+            /**
+             * Timezone
+             * @description Time zone the dates are in.
+             * @default Asia/Kolkata
+             */
+            timezone: string;
+            /**
+             * Group Id
+             * @description When set, only expenses of this group (personal expenses excluded).
+             */
+            group_id?: string | null;
+            /**
+             * Granularity
+             * @enum {string}
+             */
+            granularity: "day" | "week" | "month";
+            /**
+             * Buckets
+             * @description Every bucket in the range, empty ones as 0, oldest first.
+             */
+            buckets: components["schemas"]["TrendBucket"][];
+            /** Total Share Paise */
+            total_share_paise: number;
+            /** Total Cash Paid Paise */
+            total_cash_paid_paise: number;
+        };
+        /**
+         * ApiErrorDetail
+         * @description Specific validation error entry.
+         */
+        ApiErrorDetail: {
+            /** Loc */
+            loc: (string | number)[];
+            /** Msg */
+            msg: string;
+            /** Type */
+            type: string;
+        };
+        /**
+         * ApiErrorResponse
+         * @description Standardized API Error envelope matching mobile ApiError expectations:
+         *     { "code": "...", "message": "...", "detail": [...], "isRetryable": false }
+         */
+        ApiErrorResponse: {
+            /** Code */
             code: string;
+            /** Message */
+            message: string;
+            /** Detail */
+            detail?: components["schemas"]["ApiErrorDetail"][] | null;
+            /**
+             * Isretryable
+             * @default false
+             */
+            isRetryable: boolean;
+        };
+        /**
+         * AskRequest
+         * @description A question about the signed-in user's own expenses.
+         */
+        AskRequest: {
+            /**
+             * Question
+             * @description The question, in plain English (at most 500 characters).
+             */
+            question: string;
+        };
+        /** AskResponse */
+        AskResponse: {
+            data: components["schemas"]["AskResponseData"];
+        };
+        /** AskResponseData */
+        AskResponseData: {
+            /**
+             * Answer
+             * @description The answer to show in the chat.
+             */
+            answer: string;
+            /**
+             * Source
+             * @description 'llm': worded by the language model with figures filled in by the backend; 'template': a fixed sentence built from the figures; 'fallback': the question could not be answered (see suggestions).
+             * @enum {string}
+             */
+            source: "llm" | "template" | "fallback";
+            /**
+             * Tool
+             * @description The query tool that produced the figures.
+             */
+            tool?: ("spend_total" | "spend_by_category" | "compare_periods" | "top_merchants" | "budget_status" | "owed_summary" | "recurring_upcoming" | "list_expenses") | null;
+            /** @description The range the figures cover. */
+            period?: components["schemas"]["AssistantPeriod"] | null;
+            /** Figures */
+            figures?: components["schemas"]["AssistantFigure"][];
+            /** Counts */
+            counts?: components["schemas"]["AssistantCount"][];
+            /**
+             * Suggestions
+             * @description Questions the assistant can answer, shown when it could not.
+             */
+            suggestions?: string[];
+        };
+        /**
+         * AssistantCount
+         * @description A count used in the answer (expenses, days, categories).
+         */
+        AssistantCount: {
+            /** Label */
+            label: string;
+            /** Value */
+            value: number;
+        };
+        /**
+         * AssistantFigure
+         * @description A money figure used in the answer.
+         */
+        AssistantFigure: {
+            /** Label */
+            label: string;
+            /**
+             * Amountpaise
+             * @description Integer paise.
+             */
+            amountPaise: number;
+        };
+        /**
+         * AssistantPeriod
+         * @description The inclusive date range the answer covers (Asia/Kolkata calendar days).
+         */
+        AssistantPeriod: {
+            /**
+             * From
+             * Format: date
+             * @description First day of the range (inclusive).
+             */
+            from: string;
+            /**
+             * To
+             * Format: date
+             * @description Last day of the range (inclusive).
+             */
+            to: string;
+            /**
+             * Label
+             * @description How the answer names the range, e.g. 'last week'.
+             */
+            label: string;
+        };
+        /** AuthResponse */
+        AuthResponse: {
+            user: components["schemas"]["UserResponse"];
+            tokens: components["schemas"]["TokenBundle"];
+        };
+        /** Body_ocr_draft_api_v1_ocr_ocr_draft_post */
+        Body_ocr_draft_api_v1_ocr_ocr_draft_post: {
+            /** File */
+            file: string;
+        };
+        /** Body_scan_receipt_endpoint_api_v1_receipts_scan_post */
+        Body_scan_receipt_endpoint_api_v1_receipts_scan_post: {
+            /**
+             * File
+             * @description Receipt image file (JPEG or PNG, max 5 MB)
+             */
+            file: string;
+        };
+        /**
+         * BudgetCreate
+         * @description Payload for creating a budget. Omit ``category_id`` for an overall budget.
+         */
+        BudgetCreate: {
+            /**
+             * Period
+             * @description weekly (Monday to Sunday) or monthly (calendar month).
+             * @enum {string}
+             */
+            period: "weekly" | "monthly";
+            /**
+             * Limitpaise
+             * @description Spending limit per period in integer paise (> 0).
+             */
+            limitPaise: number;
+            /**
+             * Categoryid
+             * @description Limit spending in one category; omit for an overall budget.
+             */
+            categoryId?: string | null;
+        };
+        /** BudgetDataResponse */
+        BudgetDataResponse: {
+            data: components["schemas"]["BudgetResponse"];
+        };
+        /** BudgetListMeta */
+        BudgetListMeta: {
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** BudgetListResponse */
+        BudgetListResponse: {
+            /** Data */
+            data: components["schemas"]["BudgetResponse"][];
+            meta: components["schemas"]["BudgetListMeta"];
+        };
+        /**
+         * BudgetProgress
+         * @description Spending against the limit in the current period (Asia/Kolkata).
+         *
+         *     ``spent_paise`` is the user's share of every live expense dated in the period (a
+         *     personal expense counts in full, a shared expense counts the user's share). Cash paid
+         *     and settlements never count.
+         */
+        BudgetProgress: {
+            /**
+             * Periodstart
+             * Format: date
+             */
+            periodStart: string;
+            /**
+             * Periodend
+             * Format: date
+             */
+            periodEnd: string;
+            /** Spentpaise */
+            spentPaise: number;
+            /**
+             * Remainingpaise
+             * @description limit - spent; negative when over the limit.
+             */
+            remainingPaise: number;
+            /**
+             * Overbypaise
+             * @description How far spending is over the limit; 0 when not over.
+             */
+            overByPaise: number;
+            /**
+             * Percentused
+             * @description floor(spent * 100 / limit).
+             */
+            percentUsed: number;
+            /**
+             * Status
+             * @description under (< 80%), warning (80% to < 100%) or exceeded (>= 100%).
+             * @enum {string}
+             */
+            status: "under" | "warning" | "exceeded";
+        };
+        /**
+         * BudgetRecommendationDataResponse
+         * @description Standard envelope for recommendation response.
+         */
+        BudgetRecommendationDataResponse: {
+            data: components["schemas"]["BudgetRecommendationResponse"];
+        };
+        /**
+         * BudgetRecommendationRequest
+         * @description Request payload for budget goal recommendation.
+         *
+         *     Omit ``category_id`` for an overall budget recommendation.
+         *     ``savings_level_percent`` must be 0, 5, or 10.
+         */
+        BudgetRecommendationRequest: {
+            /**
+             * Categoryid
+             * @description Category to recommend budget for; omit for overall budget.
+             */
+            categoryId?: string | null;
+            /**
+             * Savingslevelpercent
+             * @description Target savings deduction percentage: 0, 5, or 10.
+             * @default 10
+             */
+            savingsLevelPercent: number;
+        };
+        /**
+         * BudgetRecommendationResponse
+         * @description Transparent calculation figures and explanation for a recommended budget.
+         */
+        BudgetRecommendationResponse: {
+            /**
+             * Categoryid
+             * @description Category UUID if category-specific; null for overall.
+             */
+            categoryId?: string | null;
+            /**
+             * Categoryname
+             * @description Category name if category-specific; null or 'Overall' for overall.
+             */
+            categoryName?: string | null;
+            /**
+             * Savingslevelpercent
+             * @description User-selected savings level (0, 5, or 10).
+             */
+            savingsLevelPercent: number;
+            /**
+             * Hassufficienthistory
+             * @description True if at least 3 completed months of history exist with spending.
+             */
+            hasSufficientHistory: boolean;
+            /**
+             * Historicalmonths
+             * @description Figures for each of the last 3 completed calendar months.
+             */
+            historicalMonths: components["schemas"]["HistoricalMonthSpend"][];
+            /**
+             * Baselinepaise
+             * @description Typical monthly baseline (median of raw monthly totals) in paise.
+             */
+            baselinePaise: number;
+            /**
+             * Rawmedianpaise
+             * @description Median of trimmed monthly totals in paise.
+             */
+            rawMedianPaise: number;
+            /**
+             * Savingspaise
+             * @description Deducted savings amount in paise.
+             */
+            savingsPaise: number;
+            /**
+             * Recommendedlimitpaise
+             * @description Recommended monthly limit in paise, rounded to nearest ₹100.
+             */
+            recommendedLimitPaise: number;
+            /**
+             * Explanation
+             * @description One-sentence explanation from Groq or deterministic template.
+             */
+            explanation: string;
+            /**
+             * Source
+             * @description 'ai' if explanation was generated by Groq, 'template_fallback' otherwise.
+             */
+            source: string;
+        };
+        /** BudgetResponse */
+        BudgetResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "weekly" | "monthly";
+            /** Categoryid */
+            categoryId?: string | null;
+            /** Limitpaise */
+            limitPaise: number;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            progress: components["schemas"]["BudgetProgress"];
+        };
+        /**
+         * BudgetUpdate
+         * @description Change the limit. The period and category cannot be changed (delete the budget and
+         *     create a new one instead), because alerts already sent belong to the old definition.
+         */
+        BudgetUpdate: {
+            /**
+             * Limitpaise
+             * @description New spending limit per period in integer paise (> 0).
+             */
+            limitPaise: number;
+        };
+        /** CategoryBreakdownItem */
+        CategoryBreakdownItem: {
+            /**
+             * Category Id
+             * Format: uuid
+             */
+            category_id: string;
+            /** Category Name */
+            category_name: string;
+            /** Share Paise */
+            share_paise: number;
+            /** Cash Paid Paise */
+            cash_paid_paise: number;
+            /** Expense Count */
+            expense_count: number;
+        };
+        /**
+         * CategoryFeedbackData
+         * @description Feedback confirmation details.
+         */
+        CategoryFeedbackData: {
+            /**
+             * Success
+             * @default true
+             */
+            success: boolean;
             /**
              * Message
-             * @description Human-readable explanation of the error.
-             * @example Please check the submitted fields.
+             * @default Feedback recorded successfully
              */
             message: string;
+        };
+        /**
+         * CategoryFeedbackRequest
+         * @description Payload for recording category feedback and manual selection.
+         */
+        CategoryFeedbackRequest: {
             /**
-             * Field Errors
-             * @description Map of field names to specific validation error messages.
-             * @example {
-             *       "amount_paise": "Must be greater than zero."
-             *     }
+             * Description
+             * @description Expense description that triggered suggestion
              */
-            field_errors?: {
-                [key: string]: string;
+            description: string;
+            /**
+             * Merchant
+             * @description Optional merchant name
+             */
+            merchant?: string | null;
+            /**
+             * Suggestedcategoryid
+             * Format: uuid
+             * @description Category ID originally suggested by system
+             */
+            suggestedCategoryId: string;
+            /**
+             * Chosencategoryid
+             * Format: uuid
+             * @description Category ID confirmed or chosen by user
+             */
+            chosenCategoryId: string;
+            /**
+             * Confidence
+             * @description Confidence at suggestion time
+             */
+            confidence?: number | null;
+            /**
+             * Source
+             * @description Source of the original suggestion
+             * @default classifier
+             * @enum {string}
+             */
+            source: "history" | "classifier" | "llm" | "rule_fallback";
+            /**
+             * Accepted
+             * @description True if user accepted suggestion, False if user changed/overrode it
+             */
+            accepted: boolean;
+        };
+        /**
+         * CategoryFeedbackResponse
+         * @description Enveloped feedback response.
+         */
+        CategoryFeedbackResponse: {
+            data: components["schemas"]["CategoryFeedbackData"];
+        };
+        /**
+         * CategorySuggestionData
+         * @description Suggestion response payload.
+         */
+        CategorySuggestionData: {
+            /**
+             * Suggestedcategoryid
+             * Format: uuid
+             * @description Primary category UUID matching API Contract
+             */
+            suggestedCategoryId: string;
+            /**
+             * Categoryid
+             * Format: uuid
+             * @description Alias category UUID matching mobile client expectation
+             */
+            categoryId: string;
+            /**
+             * Categoryname
+             * @description Canonical category display name
+             */
+            categoryName: string;
+            /**
+             * Confidence
+             * @description Confidence score between 0.0 and 1.0
+             */
+            confidence: number;
+            /**
+             * Requiresconfirmation
+             * @description Flag indicating whether user confirmation is required
+             */
+            requiresConfirmation: boolean;
+            /**
+             * Source
+             * @description Pipeline layer that produced the suggestion
+             * @enum {string}
+             */
+            source: "history" | "classifier" | "llm" | "rule_fallback";
+        };
+        /**
+         * CategorySuggestionRequest
+         * @description Payload for category suggestion.
+         */
+        CategorySuggestionRequest: {
+            /**
+             * Description
+             * @description Expense description text
+             */
+            description: string;
+            /**
+             * Merchant
+             * @description Optional merchant name
+             */
+            merchant?: string | null;
+        };
+        /**
+         * CategorySuggestionResponse
+         * @description Enveloped suggestion response.
+         */
+        CategorySuggestionResponse: {
+            data: components["schemas"]["CategorySuggestionData"];
+        };
+        /**
+         * ChangePasswordRequest
+         * @description T-50. Length and strength rules for ``new_password`` are checked in the endpoint so
+         *     each failure gets its own error code; these bounds only stop oversized input early.
+         *     Password values are never echoed back in responses or validation errors.
+         */
+        ChangePasswordRequest: {
+            /** Currentpassword */
+            currentPassword: string;
+            /** Newpassword */
+            newPassword: string;
+            /** Confirmnewpassword */
+            confirmNewPassword: string;
+        };
+        /** ChangePasswordResponse */
+        ChangePasswordResponse: {
+            /** Message */
+            message: string;
+            tokens: components["schemas"]["TokenBundle"];
+            /**
+             * Revokedsessions
+             * @default 0
+             */
+            revokedSessions: number;
+        };
+        /** CreateInvitationRequest */
+        CreateInvitationRequest: {
+            /** Email */
+            email?: string | null;
+            /** Phone */
+            phone?: string | null;
+            /** Userid */
+            userId?: string | null;
+        };
+        /**
+         * ExpenseCreate
+         * @description Payload for creating a personal expense.
+         */
+        ExpenseCreate: {
+            /**
+             * Amountminor
+             * @description Amount in whole integer paise (strictly > 0).
+             */
+            amountMinor?: number | null;
+            /**
+             * Amountpaise
+             * @description Alias for amount_minor in whole integer paise.
+             */
+            amountPaise?: number | null;
+            /**
+             * Description
+             * @description Brief description of the expense.
+             */
+            description: string;
+            /**
+             * Categoryid
+             * Format: uuid
+             * @description UUID of the selected category.
+             */
+            categoryId: string;
+            /**
+             * Expensedate
+             * @description Date of the expense (YYYY-MM-DD). Defaults to current date.
+             */
+            expenseDate?: string | null;
+            /**
+             * Occurredon
+             * @description Alias for expense_date matching API contracts.
+             */
+            occurredOn?: string | null;
+            /**
+             * Notes
+             * @description Optional detailed notes.
+             */
+            notes?: string | null;
+            /**
+             * Merchant
+             * @description Optional merchant or vendor name.
+             */
+            merchant?: string | null;
+            /**
+             * Paymentmode
+             * @description Optional payment mode, e.g. cash, upi, card, net_banking.
+             */
+            paymentMode?: string | null;
+            /**
+             * Receiptid
+             * @description Optional reference ID to an uploaded receipt.
+             */
+            receiptId?: string | null;
+        };
+        /**
+         * ExpenseDataResponse
+         * @description Standard envelope for a single expense: { "data": { ... } }.
+         */
+        ExpenseDataResponse: {
+            data: components["schemas"]["ExpenseResponse"];
+        };
+        /**
+         * ExpenseDeleteResponse
+         * @description Response returned upon soft deleting an expense.
+         */
+        ExpenseDeleteResponse: {
+            /** Data */
+            data: {
+                [key: string]: unknown;
+            };
+            /**
+             * Message
+             * @default Expense deleted successfully.
+             */
+            message: string;
+        };
+        /**
+         * ExpenseListMeta
+         * @description Metadata for paginated expense lists.
+         */
+        ExpenseListMeta: {
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Nextcursor */
+            nextCursor?: string | null;
+        };
+        /**
+         * ExpenseListResponse
+         * @description Standard envelope for a list of expenses: { "data": [ ... ], "meta": { ... } }.
+         */
+        ExpenseListResponse: {
+            /** Data */
+            data: components["schemas"]["ExpenseResponse"][];
+            meta: components["schemas"]["ExpenseListMeta"];
+        };
+        /**
+         * ExpensePaymentItem
+         * @description Payment record indicating who paid how much in paise.
+         */
+        ExpensePaymentItem: {
+            /**
+             * Userid
+             * Format: uuid
+             * @description UUID of the payer.
+             */
+            userId: string;
+            /**
+             * Amountpaise
+             * @description Amount paid in integer paise (> 0).
+             */
+            amountPaise: number;
+        };
+        /**
+         * ExpenseResponse
+         * @description Schema representing an expense returned to the client.
+         */
+        ExpenseResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Userid
+             * Format: uuid
+             */
+            userId: string;
+            /**
+             * Categoryid
+             * Format: uuid
+             */
+            categoryId: string;
+            /** Amountminor */
+            amountMinor: number;
+            /** Amountpaise */
+            amountPaise: number;
+            /** Description */
+            description: string;
+            /**
+             * Expensedate
+             * Format: date
+             */
+            expenseDate: string;
+            /**
+             * Occurredon
+             * Format: date
+             */
+            occurredOn: string;
+            /** Notes */
+            notes?: string | null;
+            /** Merchant */
+            merchant?: string | null;
+            /** Paymentmode */
+            paymentMode?: string | null;
+            /** Receiptid */
+            receiptId?: string | null;
+            /** Version */
+            version: number;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Deletedat */
+            deletedAt?: string | null;
+        };
+        /**
+         * ExpenseRestoreResponse
+         * @description Response returned upon restoring a soft-deleted expense.
+         */
+        ExpenseRestoreResponse: {
+            data: components["schemas"]["ExpenseResponse"];
+            /**
+             * Message
+             * @default Expense restored successfully.
+             */
+            message: string;
+        };
+        /**
+         * ExpenseShareItem
+         * @description Share record indicating who owes how much in paise.
+         */
+        ExpenseShareItem: {
+            /**
+             * Userid
+             * Format: uuid
+             * @description UUID of the participant.
+             */
+            userId: string;
+            /**
+             * Amountpaise
+             * @description Share amount in integer paise (>= 0).
+             */
+            amountPaise: number;
+            /**
+             * Rule
+             * @description Split rule used (e.g. equal, exact, percentage, parts).
+             * @default equal
+             */
+            rule: string;
+            /**
+             * Rulevalue
+             * @description Optional weight/value associated with the split rule.
+             */
+            ruleValue?: number | null;
+        };
+        /**
+         * ExpenseTotalData
+         * @description Aggregated spending total for active expenses.
+         */
+        ExpenseTotalData: {
+            /** Totalpaise */
+            totalPaise: number;
+            /**
+             * Currency
+             * @default INR
+             */
+            currency: string;
+            /** Count */
+            count: number;
+        };
+        /**
+         * ExpenseTotalResponse
+         * @description Envelope for spending total response.
+         */
+        ExpenseTotalResponse: {
+            data: components["schemas"]["ExpenseTotalData"];
+        };
+        /**
+         * ExpenseUpdate
+         * @description Payload for updating an existing personal expense (supports partial updates).
+         */
+        ExpenseUpdate: {
+            /**
+             * Version
+             * @description Current version number for optimistic concurrency checking.
+             */
+            version?: number | null;
+            /**
+             * Amountminor
+             * @description Updated amount in whole integer paise (strictly > 0).
+             */
+            amountMinor?: number | null;
+            /**
+             * Amountpaise
+             * @description Alias for updated amount_minor in whole integer paise.
+             */
+            amountPaise?: number | null;
+            /**
+             * Description
+             * @description Updated brief description of the expense.
+             */
+            description?: string | null;
+            /**
+             * Categoryid
+             * @description Updated UUID of the category.
+             */
+            categoryId?: string | null;
+            /**
+             * Expensedate
+             * @description Updated date of the expense (YYYY-MM-DD).
+             */
+            expenseDate?: string | null;
+            /**
+             * Occurredon
+             * @description Alias for expense_date matching API contracts.
+             */
+            occurredOn?: string | null;
+            /**
+             * Notes
+             * @description Updated detailed notes.
+             */
+            notes?: string | null;
+            /**
+             * Merchant
+             * @description Updated merchant or vendor name.
+             */
+            merchant?: string | null;
+            /**
+             * Paymentmode
+             * @description Updated payment mode, e.g. cash, upi, card, net_banking.
+             */
+            paymentMode?: string | null;
+            /**
+             * Receiptid
+             * @description Updated reference ID to an uploaded receipt.
+             */
+            receiptId?: string | null;
+        };
+        /**
+         * GoogleSignInRequest
+         * @description Body of POST /auth/google (T-75): the ID token from Google Identity Services.
+         */
+        GoogleSignInRequest: {
+            /** Idtoken */
+            idToken: string;
+            /** Nonce */
+            nonce?: string | null;
+        };
+        /**
+         * GroupBalancesResponse
+         * @description Balances for a group, from ledger.net_positions() and ledger.simplify().
+         *
+         *     Keeps the original `group_id`, `net_positions` and `suggested_transfers`
+         *     keys of this endpoint and adds `members`, `total_debt_paise` and `currency`.
+         */
+        GroupBalancesResponse: {
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /** Net Positions */
+            net_positions: {
+                [key: string]: number;
+            };
+            /** Suggested Transfers */
+            suggested_transfers: components["schemas"]["TransferItem"][];
+            /** Members */
+            members: components["schemas"]["MemberBalanceItem"][];
+            /**
+             * Total Debt Paise
+             * @description Sum of all creditors' positions (equals the sum owed by debtors).
+             */
+            total_debt_paise: number;
+            /**
+             * Currency
+             * @default INR
+             */
+            currency: string;
+        };
+        /** GroupCreateRequest */
+        GroupCreateRequest: {
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            type: components["schemas"]["GroupType"];
+        };
+        /**
+         * GroupHistoryItemResponse
+         * @description Audit log entry for a group transaction history record.
+         */
+        GroupHistoryItemResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Groupid
+             * Format: uuid
+             */
+            groupId: string;
+            /** Entitytype */
+            entityType: string;
+            /**
+             * Entityid
+             * Format: uuid
+             */
+            entityId: string;
+            /** Action */
+            action: string;
+            /** Actorid */
+            actorId?: string | null;
+            /** Beforeafter */
+            beforeAfter?: {
+                [key: string]: unknown;
             } | null;
-        };
-        /**
-         * ErrorMeta
-         * @description Metadata envelope for error tracing.
-         */
-        ErrorMeta: {
             /**
-             * Request Id
-             * @description Unique request tracing identifier.
-             * @example req_4f9a2b8e
+             * Createdat
+             * Format: date-time
              */
-            request_id: string;
+            createdAt: string;
+        };
+        /** GroupListItemResponse */
+        GroupListItemResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Type */
+            type: string;
+            /**
+             * Createdby
+             * Format: uuid
+             */
+            createdBy: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /** Membercount */
+            memberCount: number;
+            /** Currentuserrole */
+            currentUserRole: string;
+        };
+        /** GroupMemberResponse */
+        GroupMemberResponse: {
+            /**
+             * Userid
+             * Format: uuid
+             */
+            userId: string;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+            /** Role */
+            role: string;
+            /** Status */
+            status: string;
+            /**
+             * Joinedat
+             * Format: date-time
+             */
+            joinedAt: string;
         };
         /**
-         * ErrorResponse
-         * @description Top-level standard error response envelope.
+         * GroupMemberRole
+         * @enum {string}
          */
-        ErrorResponse: {
-            error: components["schemas"]["ErrorDetails"];
-            meta: components["schemas"]["ErrorMeta"];
+        GroupMemberRole: "admin" | "member";
+        /** GroupResponse */
+        GroupResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Type */
+            type: string;
+            /**
+             * Createdby
+             * Format: uuid
+             */
+            createdBy: string;
+            /** Archivedat */
+            archivedAt?: string | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /**
+             * Members
+             * @default []
+             */
+            members: components["schemas"]["GroupMemberResponse"][];
+            /** Currentuserrole */
+            currentUserRole?: string | null;
+            /** Joincode */
+            joinCode?: string | null;
+        };
+        /**
+         * GroupType
+         * @enum {string}
+         */
+        GroupType: "friends" | "flat" | "trip" | "family";
+        /** GroupUpdateRequest */
+        GroupUpdateRequest: {
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+        };
+        /** HTTPValidationError */
+        HTTPValidationError: {
+            /** Detail */
+            detail?: components["schemas"]["ValidationError"][];
         };
         /**
          * HealthResponse
-         * @description Liveness health check response model.
+         * @description Health check response schema.
          */
         HealthResponse: {
+            /** Status */
+            status: string;
+            /** Database */
+            database: string;
+            /** Environment */
+            environment: string;
+            /** Version */
+            version: string;
+            maintenance?: components["schemas"]["MaintenanceBannerConfig"] | null;
+        };
+        /**
+         * HistoricalMonthSpend
+         * @description Spending figures for a single completed historical calendar month.
+         */
+        HistoricalMonthSpend: {
+            /**
+             * Month
+             * @description Calendar month in YYYY-MM format.
+             */
+            month: string;
+            /**
+             * Spentpaise
+             * @description Total user share spent in paise before trimming.
+             */
+            spentPaise: number;
+            /**
+             * Spikepaise
+             * @description Amount of trimmed one-off spikes in paise.
+             */
+            spikePaise: number;
+            /**
+             * Netpaise
+             * @description Trimmed spending in paise (spent - spike).
+             */
+            netPaise: number;
+        };
+        /** InvitationResponse */
+        InvitationResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Groupid
+             * Format: uuid
+             */
+            groupId: string;
+            /** Groupname */
+            groupName: string;
+            /** Grouptype */
+            groupType: string;
+            /** Status */
+            status: string;
+            /** Inviteduserid */
+            invitedUserId?: string | null;
+            /** Invitedemail */
+            invitedEmail?: string | null;
+            /** Invitedphone */
+            invitedPhone?: string | null;
+            /**
+             * Createdby
+             * Format: uuid
+             */
+            createdBy: string;
+            /**
+             * Expiresat
+             * Format: date-time
+             */
+            expiresAt: string;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+        };
+        /** JoinCodeResponse */
+        JoinCodeResponse: {
+            /**
+             * Groupid
+             * Format: uuid
+             */
+            groupId: string;
+            /** Code */
+            code: string;
+            /**
+             * Expiresat
+             * Format: date-time
+             */
+            expiresAt: string;
+        };
+        /** JoinGroupRequest */
+        JoinGroupRequest: {
+            /** Code */
+            code: string;
+        };
+        /** JoinGroupResponse */
+        JoinGroupResponse: {
+            /** Message */
+            message: string;
+            group: components["schemas"]["GroupResponse"];
+        };
+        /** LogoutRequest */
+        LogoutRequest: {
+            /** Refreshtoken */
+            refreshToken?: string | null;
+        };
+        /**
+         * MaintenanceBannerConfig
+         * @description Maintenance banner status and announcement details.
+         */
+        MaintenanceBannerConfig: {
+            /**
+             * Active
+             * @default false
+             */
+            active: boolean;
+            /** Message */
+            message?: string | null;
+            /** Starttime */
+            startTime?: string | null;
+            /** Endtime */
+            endTime?: string | null;
+        };
+        /** MarkAllReadResponse */
+        MarkAllReadResponse: {
+            /** Updated */
+            updated: number;
+        };
+        /**
+         * MemberBalanceItem
+         * @description Net position for one group member.
+         */
+        MemberBalanceItem: {
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /**
+             * Net Balance Paise
+             * @description > 0: others owe this member; < 0: this member owes others.
+             */
+            net_balance_paise: number;
+            /** Owes Paise */
+            owes_paise: number;
+            /** Receives Paise */
+            receives_paise: number;
             /**
              * Status
-             * @description Overall service health status.
-             * @default ok
-             * @example ok
+             * @enum {string}
              */
-            status: string;
+            status: "creditor" | "debtor" | "settled";
+        };
+        /**
+         * MemberRoleUpdateRequest
+         * @description Promote a member to co-admin ("admin") or demote a co-admin to "member" (US-21).
+         */
+        MemberRoleUpdateRequest: {
+            role: components["schemas"]["GroupMemberRole"];
+        };
+        /** MessageResponse */
+        MessageResponse: {
+            /** Message */
+            message: string;
+        };
+        /** NotificationListResponse */
+        NotificationListResponse: {
+            /** Items */
+            items: components["schemas"]["NotificationResponse"][];
             /**
-             * Environment
-             * @description Current running environment (development, staging, production).
-             * @example development
+             * Next Cursor
+             * @description Pass as `cursor` to fetch the next (older) page; null on the last page.
              */
-            environment: string;
+            next_cursor?: string | null;
+            /** Unread Count */
+            unread_count: number;
+        };
+        /** NotificationPreferenceItem */
+        NotificationPreferenceItem: {
+            /** Kind */
+            kind: string;
+            /** Enabled */
+            enabled: boolean;
+        };
+        /** NotificationPreferenceResponse */
+        NotificationPreferenceResponse: {
+            /** Kind */
+            kind: string;
+            /** Enabled */
+            enabled: boolean;
+            /**
+             * Can Disable
+             * @description False for security notices that cannot be switched off.
+             * @default true
+             */
+            can_disable: boolean;
+        };
+        /** NotificationPreferencesResponse */
+        NotificationPreferencesResponse: {
+            /** Preferences */
+            preferences: components["schemas"]["NotificationPreferenceResponse"][];
+        };
+        /** NotificationPreferencesUpdateRequest */
+        NotificationPreferencesUpdateRequest: {
+            /** Preferences */
+            preferences: components["schemas"]["NotificationPreferenceItem"][];
+        };
+        /** NotificationResponse */
+        NotificationResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Kind */
+            kind: string;
+            /** Title */
+            title: string;
+            /** Body */
+            body: string;
+            /** Payload */
+            payload?: {
+                [key: string]: unknown;
+            };
+            /** Group Id */
+            group_id?: string | null;
+            /** Is Read */
+            is_read: boolean;
+            /** Read At */
+            read_at?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * ReceiptConfirmResponse
+         * @description Response model for the OCR confirm endpoint (T-53, app/api/v1/endpoints/ocr.py).
+         */
+        ReceiptConfirmResponse: {
+            /**
+             * Message
+             * @default Receipt confirmed and saved.
+             */
+            message: string;
+        };
+        /**
+         * ReceiptDraftResponse
+         * @description Response model for the OCR draft endpoint (T-53, app/api/v1/endpoints/ocr.py).
+         */
+        ReceiptDraftResponse: {
+            data: components["schemas"]["ReceiptScanResponseData"];
+            /**
+             * Message
+             * @default Draft receipt created successfully.
+             */
+            message: string;
+        };
+        /**
+         * ReceiptLineItem
+         * @description One line item read from the bill (T-54). Every number was checked against the OCR text.
+         */
+        ReceiptLineItem: {
+            /** Name */
+            name: string;
+            /**
+             * Amountpaise
+             * @description Line amount in integer paise, as printed on the bill.
+             */
+            amountPaise: number;
+            /**
+             * Quantity
+             * @description Quantity as printed (e.g. '2'), if it is on the bill.
+             */
+            quantity?: string | null;
+            /**
+             * Unitpricepaise
+             * @description Unit price in integer paise, if it is on the bill.
+             */
+            unitPricePaise?: number | null;
+            /**
+             * Amountrupees
+             * @description Line amount in rupees for display, e.g. "45.00" (from amountPaise).
+             */
+            readonly amountRupees: string;
+            /**
+             * Unitpricerupees
+             * @description Unit price in rupees for display (from unitPricePaise), if on the bill.
+             */
+            readonly unitPriceRupees: string | null;
+        };
+        /**
+         * ReceiptReviewWarning
+         * @description Something the user should check before confirming (T-54).
+         */
+        ReceiptReviewWarning: {
+            /**
+             * Code
+             * @description e.g. TOTAL_NOT_FOUND, LOW_CONFIDENCE, DATE_IN_FUTURE, ITEMS_DONT_ADD_UP.
+             */
+            code: string;
+            /** Message */
+            message: string;
+            /**
+             * Field
+             * @description The form field this warning is about, if any.
+             */
+            field?: ("amount" | "date" | "merchant" | "items") | null;
+        };
+        /**
+         * ReceiptScanResponse
+         * @description Standard envelope for receipt scanning endpoint.
+         */
+        ReceiptScanResponse: {
+            data: components["schemas"]["ReceiptScanResponseData"];
+            /**
+             * Message
+             * @default Receipt processed successfully.
+             */
+            message: string;
+        };
+        /**
+         * ReceiptScanResponseData
+         * @description Extracted receipt information returned to client. It is a draft: nothing is saved
+         *     until the user confirms the expense (POST /expenses with receiptId).
+         */
+        ReceiptScanResponseData: {
+            /**
+             * Receiptid
+             * Format: uuid
+             */
+            receiptId: string;
+            /** Merchant */
+            merchant?: string | null;
+            /** Amountminor */
+            amountMinor?: number | null;
+            /**
+             * Amountpaise
+             * @description Same as amountMinor (integer paise).
+             */
+            amountPaise?: number | null;
+            /** Expensedate */
+            expenseDate?: string | null;
+            /** Category */
+            category?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Filesize */
+            fileSize: number;
+            /**
+             * Items
+             * @description Line items (T-54). Amounts are integer paise and every number is printed on the bill.
+             */
+            items?: components["schemas"]["ReceiptLineItem"][];
+            /**
+             * Itemssource
+             * @description llm = structured by the LLM and number-checked; rules = rule parser; none = no items.
+             * @default none
+             * @enum {string}
+             */
+            itemsSource: "llm" | "rules" | "none";
+            /** Warnings */
+            warnings?: components["schemas"]["ReceiptReviewWarning"][];
+            /**
+             * Lowconfidencefields
+             * @description Fields the review screen highlights.
+             */
+            lowConfidenceFields?: ("amount" | "date" | "merchant" | "items")[];
+            /** Confidence */
+            confidence?: {
+                [key: string]: number;
+            } | null;
+            /**
+             * Isdraft
+             * @default true
+             */
+            isDraft: boolean;
+            /** Ocrengine */
+            ocrEngine?: string | null;
+            /**
+             * Amountrupees
+             * @description Bill total in rupees for display, e.g. "156.45" (from amountPaise).
+             */
+            readonly amountRupees: string | null;
+        };
+        /** RecurringListMeta */
+        RecurringListMeta: {
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** RecurringOccurrenceListResponse */
+        RecurringOccurrenceListResponse: {
+            /** Data */
+            data: components["schemas"]["RecurringOccurrenceResponse"][];
+            meta: components["schemas"]["RecurringListMeta"];
+        };
+        /** RecurringOccurrenceResponse */
+        RecurringOccurrenceResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Occurrencedate
+             * Format: date
+             */
+            occurrenceDate: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "created" | "skipped";
+            /**
+             * Expenseid
+             * @description The created expense; null if skipped or the expense was later hard-deleted.
+             */
+            expenseId?: string | null;
+            /**
+             * Skipreason
+             * @description Error code explaining why the date was skipped.
+             */
+            skipReason?: string | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+        };
+        /**
+         * RecurringRuleCreate
+         * @description Payload for creating a recurring expense rule.
+         */
+        RecurringRuleCreate: {
+            /**
+             * Frequency
+             * @description daily, weekly, monthly or yearly.
+             * @enum {string}
+             */
+            frequency: "daily" | "weekly" | "monthly" | "yearly";
+            /**
+             * Startdate
+             * Format: date
+             * @description First occurrence (Asia/Kolkata); today or later.
+             */
+            startDate: string;
+            /**
+             * Enddate
+             * @description Last possible occurrence date (inclusive).
+             */
+            endDate?: string | null;
+            /**
+             * Amountpaise
+             * @description Amount of each expense in integer paise (> 0).
+             */
+            amountPaise: number;
+            /**
+             * Categoryid
+             * Format: uuid
+             */
+            categoryId: string;
+            /** Description */
+            description: string;
+            /** Notes */
+            notes?: string | null;
+            /** Merchant */
+            merchant?: string | null;
+            /** Paymentmode */
+            paymentMode?: string | null;
+            /**
+             * Groupid
+             * @description Set for a group rule; omit for a personal rule.
+             */
+            groupId?: string | null;
+            /** @description Group rules only. */
+            split?: components["schemas"]["RecurringSplit"] | null;
+        };
+        /** RecurringRuleDataResponse */
+        RecurringRuleDataResponse: {
+            data: components["schemas"]["RecurringRuleResponse"];
+        };
+        /** RecurringRuleListResponse */
+        RecurringRuleListResponse: {
+            /** Data */
+            data: components["schemas"]["RecurringRuleResponse"][];
+            meta: components["schemas"]["RecurringListMeta"];
+        };
+        /** RecurringRuleResponse */
+        RecurringRuleResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Groupid */
+            groupId?: string | null;
+            /**
+             * Frequency
+             * @enum {string}
+             */
+            frequency: "daily" | "weekly" | "monthly" | "yearly";
+            /**
+             * Startdate
+             * Format: date
+             */
+            startDate: string;
+            /** Enddate */
+            endDate?: string | null;
+            /**
+             * Nextrundate
+             * @description Next occurrence that will be created; null when none remains.
+             */
+            nextRunDate?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "active" | "paused" | "cancelled";
+            /** Amountpaise */
+            amountPaise: number;
+            /**
+             * Categoryid
+             * Format: uuid
+             */
+            categoryId: string;
+            /** Description */
+            description: string;
+            /** Notes */
+            notes?: string | null;
+            /** Merchant */
+            merchant?: string | null;
+            /** Paymentmode */
+            paymentMode?: string | null;
+            split?: components["schemas"]["RecurringSplit"] | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+            /** Pausedat */
+            pausedAt?: string | null;
+            /** Cancelledat */
+            cancelledAt?: string | null;
+        };
+        /**
+         * RecurringRuleUpdate
+         * @description Partial edit. Changes apply to future occurrences only; expenses already created are
+         *     never modified. frequency, start_date and group_id cannot be changed (cancel and create
+         *     a new rule instead). Send ``null`` for end_date/notes/merchant/payment_mode to clear them.
+         */
+        RecurringRuleUpdate: {
+            /** Amountpaise */
+            amountPaise?: number | null;
+            /** Categoryid */
+            categoryId?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /** Merchant */
+            merchant?: string | null;
+            /** Paymentmode */
+            paymentMode?: string | null;
+            /** Enddate */
+            endDate?: string | null;
+            split?: components["schemas"]["RecurringSplit"] | null;
+        };
+        /**
+         * RecurringSplit
+         * @description How a group rule's expense is paid and split. Same fields and meaning as the
+         *     shared-expense create request; omitted fields mean "owner pays, all active members
+         *     share equally" when each occurrence is created.
+         */
+        RecurringSplit: {
+            /**
+             * Paidbyuserid
+             * @description Single payer (a group member).
+             */
+            paidByUserId?: string | null;
+            /**
+             * Payments
+             * @description Map of member UUID to integer paise paid; must sum to amount_paise.
+             */
+            payments?: {
+                [key: string]: number;
+            } | null;
+            /**
+             * Participantuserids
+             * @description Members who share the expense. Defaults to all active members at creation time.
+             */
+            participantUserIds?: string[] | null;
+            /**
+             * @description equal, exact, percentage or parts.
+             * @default equal
+             */
+            splitMode: components["schemas"]["SplitMode"];
+            /**
+             * Splitweights
+             * @description Per-member weights for exact (integer paise), percentage or parts modes.
+             */
+            splitWeights?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** RefreshTokenRequest */
+        RefreshTokenRequest: {
+            /** Refreshtoken */
+            refreshToken: string;
+        };
+        /** SessionListResponse */
+        SessionListResponse: {
+            /** Sessions */
+            sessions: components["schemas"]["SessionResponse"][];
+        };
+        /** SessionResponse */
+        SessionResponse: {
+            /** Id */
+            id: string;
+            /** Devicelabel */
+            deviceLabel?: string | null;
+            /**
+             * Createdat
+             * Format: date-time
+             */
+            createdAt: string;
+            /**
+             * Lastseen
+             * Format: date-time
+             */
+            lastSeen: string;
+            /**
+             * Expiresat
+             * Format: date-time
+             */
+            expiresAt: string;
+            /**
+             * Remember
+             * @default false
+             */
+            remember: boolean;
+            /**
+             * Iscurrent
+             * @default false
+             */
+            isCurrent: boolean;
+        };
+        /**
+         * SettlementCreateRequest
+         * @description Payload to record a full or partial settlement between two group members.
+         */
+        SettlementCreateRequest: {
+            /**
+             * Payer Id
+             * Format: uuid
+             * @description UUID of the member making the repayment (debtor).
+             */
+            payer_id: string;
+            /**
+             * Payee Id
+             * Format: uuid
+             * @description UUID of the member receiving the repayment (creditor).
+             */
+            payee_id: string;
+            /**
+             * Amount Paise
+             * @description Repayment amount in positive integer paise. Required unless is_full_settlement is true.
+             */
+            amount_paise?: number | null;
+            /**
+             * Is Full Settlement
+             * @description Settle everything the payer currently owes the payee. If amount_paise is also given it must equal that outstanding amount.
+             * @default false
+             */
+            is_full_settlement: boolean;
+            /**
+             * Payment Method
+             * @description Payment channel (e.g. upi, cash, bank_transfer).
+             */
+            payment_method?: string | null;
+            /**
+             * Notes
+             * @description Optional notes about the settlement.
+             */
+            notes?: string | null;
+            /**
+             * Settlement Date
+             * @description Date of repayment (YYYY-MM-DD). Defaults to today in Asia/Kolkata.
+             */
+            settlement_date?: string | null;
+        };
+        /**
+         * SettlementResponse
+         * @description A recorded settlement.
+         */
+        SettlementResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /**
+             * Payer Id
+             * Format: uuid
+             */
+            payer_id: string;
+            /**
+             * Payee Id
+             * Format: uuid
+             */
+            payee_id: string;
+            /** Amount Paise */
+            amount_paise: number;
+            /** Status */
+            status: string;
+            /** Payment Method */
+            payment_method?: string | null;
+            /** Notes */
+            notes?: string | null;
+            /**
+             * Settlement Date
+             * Format: date
+             */
+            settlement_date: string;
+            /**
+             * Is Partial
+             * @default false
+             */
+            is_partial: boolean;
+            /**
+             * Remaining Debt Paise
+             * @description What the payer still owed the payee right after this settlement (only set on the create response).
+             */
+            remaining_debt_paise?: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * SharedExpenseCreateRequest
+         * @description Payload for creating a shared expense within a group.
+         */
+        SharedExpenseCreateRequest: {
+            /**
+             * Amountminor
+             * @description Amount in integer paise (> 0).
+             */
+            amountMinor?: number | null;
+            /**
+             * Amountpaise
+             * @description Alias for amount_minor.
+             */
+            amountPaise?: number | null;
+            /**
+             * Description
+             * @description Brief description of the expense.
+             */
+            description: string;
+            /**
+             * Categoryid
+             * Format: uuid
+             * @description UUID of the category.
+             */
+            categoryId: string;
+            /**
+             * Expensedate
+             * @description Date of the expense (YYYY-MM-DD).
+             */
+            expenseDate?: string | null;
+            /**
+             * Occurredon
+             * @description Alias for expense_date.
+             */
+            occurredOn?: string | null;
+            /**
+             * Paidbyuserid
+             * @description Single payer UUID if single payer.
+             */
+            paidByUserId?: string | null;
+            /**
+             * Payments
+             * @description Map of user UUID to paise paid (for multiple payers or explicit payments).
+             */
+            payments?: {
+                [key: string]: number;
+            } | null;
+            /**
+             * Participantuserids
+             * @description Explicit list of participant UUIDs. Defaults to all active group members.
+             */
+            participantUserIds?: string[] | null;
+            /**
+             * @description Split calculation strategy (equal, exact, percentage, parts).
+             * @default equal
+             */
+            splitMode: components["schemas"]["SplitMode"];
+            /**
+             * Splitweights
+             * @description Weights for exact, percentage, or parts split modes mapped by user UUID string.
+             */
+            splitWeights?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Notes
+             * @description Optional notes.
+             */
+            notes?: string | null;
+            /**
+             * Merchant
+             * @description Optional merchant name.
+             */
+            merchant?: string | null;
+            /**
+             * Paymentmode
+             * @description Optional payment mode.
+             */
+            paymentMode?: string | null;
+        };
+        /**
+         * SharedExpenseDeleteResponse
+         * @description Response returned upon successful soft deletion of a shared expense.
+         */
+        SharedExpenseDeleteResponse: {
+            /**
+             * Message
+             * @default Shared expense deleted successfully.
+             */
+            message: string;
+            /**
+             * Expenseid
+             * Format: uuid
+             */
+            expenseId: string;
+            /**
+             * Groupid
+             * Format: uuid
+             */
+            groupId: string;
+            /**
+             * Deleted
+             * @default true
+             */
+            deleted: boolean;
+            /** Version */
+            version: number;
+            /** Netpositions */
+            netPositions: {
+                [key: string]: number;
+            };
+            /** Suggestedtransfers */
+            suggestedTransfers: {
+                [key: string]: unknown;
+            }[];
+        };
+        /**
+         * SharedExpenseResponse
+         * @description Response returned when a shared expense is created or fetched.
+         */
+        SharedExpenseResponse: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Groupid
+             * Format: uuid
+             */
+            groupId: string;
+            /**
+             * Userid
+             * Format: uuid
+             */
+            userId: string;
+            /**
+             * Categoryid
+             * Format: uuid
+             */
+            categoryId: string;
+            /** Amountpaise */
+            amountPaise: number;
+            /** Amountminor */
+            amountMinor: number;
+            /** Description */
+            description: string;
+            /**
+             * Expensedate
+             * Format: date
+             */
+            expenseDate: string;
+            /** Notes */
+            notes?: string | null;
+            /** Merchant */
+            merchant?: string | null;
+            /** Paymentmode */
+            paymentMode?: string | null;
+            /** Splitmode */
+            splitMode: string;
+            /** Payments */
+            payments: components["schemas"]["ExpensePaymentItem"][];
+            /** Shares */
+            shares: components["schemas"]["ExpenseShareItem"][];
             /**
              * Version
-             * @description Service semantic version string.
-             * @example 0.1.0
+             * @default 1
              */
-            version: string;
+            version: number;
             /**
-             * Timestamp
-             * @description ISO 8601 UTC timestamp of the health inspection.
-             * @example 2026-10-23T10:00:00.000000+00:00
+             * Createdat
+             * Format: date-time
              */
-            timestamp: string;
+            createdAt: string;
+            /**
+             * Updatedat
+             * Format: date-time
+             */
+            updatedAt: string;
+        };
+        /**
+         * SharedExpenseUpdateRequest
+         * @description Payload for updating an existing shared expense within a group.
+         */
+        SharedExpenseUpdateRequest: {
+            /**
+             * Version
+             * @description Current version number for optimistic concurrency.
+             */
+            version?: number | null;
+            /**
+             * Amountminor
+             * @description Updated amount in whole integer paise (> 0).
+             */
+            amountMinor?: number | null;
+            /**
+             * Amountpaise
+             * @description Alias for amount_minor.
+             */
+            amountPaise?: number | null;
+            /**
+             * Description
+             * @description Updated brief description.
+             */
+            description?: string | null;
+            /**
+             * Categoryid
+             * @description Updated UUID of the category.
+             */
+            categoryId?: string | null;
+            /**
+             * Expensedate
+             * @description Updated date of the expense (YYYY-MM-DD).
+             */
+            expenseDate?: string | null;
+            /**
+             * Occurredon
+             * @description Alias for expense_date.
+             */
+            occurredOn?: string | null;
+            /**
+             * Paidbyuserid
+             * @description Single payer UUID if single payer.
+             */
+            paidByUserId?: string | null;
+            /**
+             * Payments
+             * @description Map of user UUID to paise paid (for multiple payers or explicit payments).
+             */
+            payments?: {
+                [key: string]: number;
+            } | null;
+            /**
+             * Participantuserids
+             * @description Explicit list of participant UUIDs.
+             */
+            participantUserIds?: string[] | null;
+            /** @description Split calculation strategy (equal, exact, percentage, parts). */
+            splitMode?: components["schemas"]["SplitMode"] | null;
+            /**
+             * Splitweights
+             * @description Weights for exact, percentage, or parts split modes mapped by user UUID string.
+             */
+            splitWeights?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Notes
+             * @description Optional updated notes.
+             */
+            notes?: string | null;
+            /**
+             * Merchant
+             * @description Optional updated merchant name.
+             */
+            merchant?: string | null;
+            /**
+             * Paymentmode
+             * @description Optional updated payment mode.
+             */
+            paymentMode?: string | null;
+        };
+        /**
+         * SimplifiedRepaymentsResponse
+         * @description Greedy simplified repayment suggestions (ledger.simplify()).
+         */
+        SimplifiedRepaymentsResponse: {
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /** Suggested Transfers */
+            suggested_transfers: components["schemas"]["TransferItem"][];
+            /** Total Transfers */
+            total_transfers: number;
+            /** Total Amount Paise */
+            total_amount_paise: number;
+        };
+        /**
+         * SplitMode
+         * @description Supported split modes for shared expenses.
+         * @enum {string}
+         */
+        SplitMode: "equal" | "exact" | "percentage" | "parts";
+        /** TokenBundle */
+        TokenBundle: {
+            /** Accesstoken */
+            accessToken: string;
+            /** Refreshtoken */
+            refreshToken: string;
+            /**
+             * Tokentype
+             * @default bearer
+             */
+            tokenType: string;
+            /**
+             * Expiresin
+             * @default 900
+             */
+            expiresIn: number;
+        };
+        /** TokenRefreshResponse */
+        TokenRefreshResponse: {
+            /** Accesstoken */
+            accessToken: string;
+            /** Refreshtoken */
+            refreshToken: string;
+            /**
+             * Tokentype
+             * @default bearer
+             */
+            tokenType: string;
+            /**
+             * Expiresin
+             * @default 900
+             */
+            expiresIn: number;
+        };
+        /**
+         * TransferItem
+         * @description Suggested repayment produced by ledger.simplify().
+         */
+        TransferItem: {
+            /** From User */
+            from_user: string;
+            /** To User */
+            to_user: string;
+            /** Amount Paise */
+            amount_paise: number;
+        };
+        /** TrendBucket */
+        TrendBucket: {
+            /**
+             * Bucket Start
+             * Format: date
+             * @description Calendar start of the bucket (a Monday for weeks, the 1st for months).
+             */
+            bucket_start: string;
+            /**
+             * Bucket End
+             * Format: date
+             * @description Calendar end of the bucket (inclusive).
+             */
+            bucket_end: string;
+            /** Share Paise */
+            share_paise: number;
+            /** Cash Paid Paise */
+            cash_paid_paise: number;
+            /**
+             * Cumulative Share Paise
+             * @description Running total of share_paise from the start of the range.
+             */
+            cumulative_share_paise: number;
+            /**
+             * Cumulative Cash Paid Paise
+             * @description Running total of cash_paid_paise from the start of the range.
+             */
+            cumulative_cash_paid_paise: number;
+        };
+        /** UnreadCountResponse */
+        UnreadCountResponse: {
+            /** Unread Count */
+            unread_count: number;
+        };
+        /** UserLoginRequest */
+        UserLoginRequest: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Password */
+            password: string;
+            /**
+             * Rememberme
+             * @default false
+             */
+            rememberMe: boolean;
+            /** Devicelabel */
+            deviceLabel?: string | null;
+        };
+        /** UserResponse */
+        UserResponse: {
+            /** Id */
+            id: string;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string;
+        };
+        /** UserSignupRequest */
+        UserSignupRequest: {
+            /** Name */
+            name: string;
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Password */
+            password: string;
+            /**
+             * Rememberme
+             * @default false
+             */
+            rememberMe: boolean;
+            /** Devicelabel */
+            deviceLabel?: string | null;
+        };
+        /** ValidationError */
+        ValidationError: {
+            /** Location */
+            loc: (string | number)[];
+            /** Message */
+            msg: string;
+            /** Error Type */
+            type: string;
+            /** Input */
+            input?: unknown;
+            /** Context */
+            ctx?: Record<string, never>;
         };
     };
     responses: never;
@@ -116,7 +3676,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    check_health_api_v1_health_get: {
+    health_check_api_v1_health_get: {
         parameters: {
             query?: never;
             header?: never;
@@ -125,7 +3685,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Service is live and operational. */
+            /** @description Successful Response */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -134,13 +3694,2916 @@ export interface operations {
                     "application/json": components["schemas"]["HealthResponse"];
                 };
             };
-            /** @description Internal server error envelope. */
-            500: {
+        };
+    };
+    get_maintenance_status_api_v1_system_maintenance_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["MaintenanceBannerConfig"];
+                };
+            };
+        };
+    };
+    signup_api_v1_auth_signup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserSignupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limit exceeded (code RATE_LIMIT_EXCEEDED). */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying (positive integer). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Rate limiter unavailable (code RATE_LIMITER_UNAVAILABLE); the request was not processed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    register_api_v1_auth_register_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserSignupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limit exceeded (code RATE_LIMIT_EXCEEDED). */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying (positive integer). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Rate limiter unavailable (code RATE_LIMITER_UNAVAILABLE); the request was not processed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    login_api_v1_auth_login_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UserLoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limit exceeded (code RATE_LIMIT_EXCEEDED). */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying (positive integer). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Rate limiter unavailable (code RATE_LIMITER_UNAVAILABLE); the request was not processed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    google_sign_in_api_v1_auth_google_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GoogleSignInRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limit exceeded (code RATE_LIMIT_EXCEEDED). */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying (positive integer). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Rate limiter unavailable (code RATE_LIMITER_UNAVAILABLE); the request was not processed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    refresh_token_api_v1_auth_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RefreshTokenRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenRefreshResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limit exceeded (code RATE_LIMIT_EXCEEDED). */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying (positive integer). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Rate limiter unavailable (code RATE_LIMITER_UNAVAILABLE); the request was not processed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    logout_api_v1_auth_logout_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["LogoutRequest"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_me_api_v1_auth_me_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserResponse"];
+                };
+            };
+        };
+    };
+    list_active_sessions_api_v1_auth_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionListResponse"];
+                };
+            };
+        };
+    };
+    revoke_session_api_v1_auth_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_password_api_v1_auth_change_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangePasswordResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limit exceeded (code RATE_LIMIT_EXCEEDED). */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying (positive integer). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Rate limiter unavailable (code RATE_LIMITER_UNAVAILABLE); the request was not processed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    list_expenses_endpoint_api_v1_expenses_get: {
+        parameters: {
+            query?: {
+                /** @description Filter by category UUID */
+                category_id?: string | null;
+                /** @description Filter expenses on or after this date */
+                from?: string | null;
+                /** @description Filter expenses on or before this date */
+                to?: string | null;
+                /** @description Search text across description, merchant, or notes */
+                q?: string | null;
+                /** @description Minimum amount in integer paise */
+                min_amount?: number | null;
+                /** @description Maximum amount in integer paise */
+                max_amount?: number | null;
+                /** @description Filter by payment mode (upi, card, cash, etc.) */
+                payment_mode?: string | null;
+                /** @description Page limit (1-100) */
+                limit?: number;
+                /** @description Page offset */
+                offset?: number;
+                /** @description Keyset pagination cursor for O(1) seek pagination, or numeric string offset */
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_expense_endpoint_api_v1_expenses_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseDataResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_expense_totals_endpoint_api_v1_expenses_totals_get: {
+        parameters: {
+            query?: {
+                /** @description Start date for totals */
+                from?: string | null;
+                /** @description End date for totals */
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseTotalResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_expense_endpoint_api_v1_expenses__expense_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseDataResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_expense_endpoint_api_v1_expenses__expense_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseDeleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_expense_endpoint_api_v1_expenses__expense_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+            };
+            path: {
+                expense_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ExpenseUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseDataResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    restore_expense_endpoint_api_v1_expenses__expense_id__restore_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                expense_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExpenseRestoreResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scan_receipt_endpoint_api_v1_receipts_scan_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_scan_receipt_endpoint_api_v1_receipts_scan_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptScanResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_receipt_image_endpoint_api_v1_receipts__receipt_id__image_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                receipt_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_groups_api_v1_groups_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupListItemResponse"][];
+                };
+            };
+        };
+    };
+    create_group_api_v1_groups_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    join_group_api_v1_groups_join_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["JoinGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinGroupResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limit exceeded (code RATE_LIMIT_EXCEEDED). */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying (positive integer). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Rate limiter unavailable (code RATE_LIMITER_UNAVAILABLE); the request was not processed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    get_group_api_v1_groups__group_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_group_api_v1_groups__group_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_group_api_v1_groups__group_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_group_api_v1_groups__group_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    generate_join_code_api_v1_groups__group_id__join_code_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinCodeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limit exceeded (code RATE_LIMIT_EXCEEDED). */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying (positive integer). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Rate limiter unavailable (code RATE_LIMITER_UNAVAILABLE); the request was not processed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    revoke_join_code_api_v1_groups__group_id__join_code_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_group_invitations_api_v1_groups__group_id__invitations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    invite_member_api_v1_groups__group_id__invitations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInvitationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limit exceeded (code RATE_LIMIT_EXCEEDED). */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying (positive integer). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Rate limiter unavailable (code RATE_LIMITER_UNAVAILABLE); the request was not processed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    remove_member_api_v1_groups__group_id__members__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_member_role_api_v1_groups__group_id__members__user_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberRoleUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_shared_expenses_api_v1_groups__group_id__expenses_get: {
+        parameters: {
+            query?: {
+                /** @description Page limit (1-100) */
+                limit?: number | null;
+                /** @description Keyset pagination cursor */
+                cursor?: string | null;
+            };
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedExpenseResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_shared_expense_api_v1_groups__group_id__expenses_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedExpenseCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_group_balances_api_v1_groups__group_id__balances_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupBalancesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_simplified_repayments_api_v1_groups__group_id__balances_simplified_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimplifiedRepaymentsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_settlements_api_v1_groups__group_id__settlements_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_settlement_api_v1_groups__group_id__settlements_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettlementCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettlementResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_shared_expense_api_v1_groups__group_id__expenses__expense_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+                expense_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_shared_expense_put_api_v1_groups__group_id__expenses__expense_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+            };
+            path: {
+                group_id: string;
+                expense_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedExpenseUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_shared_expense_api_v1_groups__group_id__expenses__expense_id__delete: {
+        parameters: {
+            query?: {
+                /** @description Expected version for optimistic concurrency */
+                version?: number | null;
+            };
+            header?: {
+                "If-Match"?: string | null;
+            };
+            path: {
+                group_id: string;
+                expense_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedExpenseDeleteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_shared_expense_api_v1_groups__group_id__expenses__expense_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string | null;
+            };
+            path: {
+                group_id: string;
+                expense_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SharedExpenseUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SharedExpenseResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_group_history_api_v1_groups__group_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupHistoryItemResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_my_invitations_api_v1_invitations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationResponse"][];
+                };
+            };
+        };
+    };
+    accept_invitation_api_v1_invitations__invitation_id__accept_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["JoinGroupResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limit exceeded (code RATE_LIMIT_EXCEEDED). */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying (positive integer). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Rate limiter unavailable (code RATE_LIMITER_UNAVAILABLE); the request was not processed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    decline_invitation_api_v1_invitations__invitation_id__decline_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limit exceeded (code RATE_LIMIT_EXCEEDED). */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying (positive integer). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Rate limiter unavailable (code RATE_LIMITER_UNAVAILABLE); the request was not processed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    suggest_category_endpoint_api_v1_ai_category_suggestion_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategorySuggestionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategorySuggestionResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limit exceeded (code RATE_LIMIT_EXCEEDED). */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying (positive integer). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Rate limiter unavailable (code RATE_LIMITER_UNAVAILABLE); the request was not processed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    feedback_endpoint_api_v1_ai_category_suggestion_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CategoryFeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CategoryFeedbackResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limit exceeded (code RATE_LIMIT_EXCEEDED). */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying (positive integer). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Rate limiter unavailable (code RATE_LIMITER_UNAVAILABLE); the request was not processed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    ask_assistant_endpoint_api_v1_ai_ask_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AskRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limit exceeded (code RATE_LIMIT_EXCEEDED). */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying (positive integer). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Rate limiter unavailable (code RATE_LIMITER_UNAVAILABLE); the request was not processed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    get_summary_api_v1_analytics_summary_get: {
+        parameters: {
+            query?: {
+                /** @description First day (YYYY-MM-DD, inclusive). Default: 1st of the month of 'to'. */
+                from?: string | null;
+                /** @description Last day (YYYY-MM-DD, inclusive). Default: today in Asia/Kolkata. */
+                to?: string | null;
+                /** @description Only this group's expenses (current or past members only; others get 404). */
+                group_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsSummaryResponse"];
+                };
+            };
+            /** @description INVALID_RANGE ('from' after 'to') or RANGE_TOO_LARGE (over 731 days). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description GROUP_NOT_FOUND: the group does not exist or you were never a member. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_trends_api_v1_analytics_trends_get: {
+        parameters: {
+            query?: {
+                /** @description day, week or month. */
+                granularity?: "day" | "week" | "month";
+                /** @description First day (YYYY-MM-DD, inclusive). Default: 1st of the month of 'to'. */
+                from?: string | null;
+                /** @description Last day (YYYY-MM-DD, inclusive). Default: today in Asia/Kolkata. */
+                to?: string | null;
+                /** @description Only this group's expenses (current or past members only; others get 404). */
+                group_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsTrendsResponse"];
+                };
+            };
+            /** @description INVALID_RANGE ('from' after 'to') or RANGE_TOO_LARGE (over 731 days). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description GROUP_NOT_FOUND: the group does not exist or you were never a member. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_categories_api_v1_analytics_categories_get: {
+        parameters: {
+            query?: {
+                /** @description First day (YYYY-MM-DD, inclusive). Default: 1st of the month of 'to'. */
+                from?: string | null;
+                /** @description Last day (YYYY-MM-DD, inclusive). Default: today in Asia/Kolkata. */
+                to?: string | null;
+                /** @description Only this group's expenses (current or past members only; others get 404). */
+                group_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsCategoriesResponse"];
+                };
+            };
+            /** @description INVALID_RANGE ('from' after 'to') or RANGE_TOO_LARGE (over 731 days). */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description GROUP_NOT_FOUND: the group does not exist or you were never a member. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    daily_spending_api_v1_analytics_tools_daily_spending_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsSummaryResponse"];
+                };
+            };
+        };
+    };
+    weekly_spending_api_v1_analytics_tools_weekly_spending_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsSummaryResponse"];
+                };
+            };
+        };
+    };
+    monthly_spending_api_v1_analytics_tools_monthly_spending_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsSummaryResponse"];
+                };
+            };
+        };
+    };
+    group_spending_api_v1_analytics_tools_group_spending_get: {
+        parameters: {
+            query: {
+                /** @description Group UUID */
+                group_id: string;
+                /** @description Start date (inclusive) */
+                from?: string | null;
+                /** @description End date (inclusive) */
+                to?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsSummaryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    total_spending_api_v1_analytics_tools_total_spending_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsSummaryResponse"];
+                };
+            };
+        };
+    };
+    daily_trends_api_v1_analytics_tools_daily_trends_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsTrendsResponse"];
+                };
+            };
+        };
+    };
+    weekly_trends_api_v1_analytics_tools_weekly_trends_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsTrendsResponse"];
+                };
+            };
+        };
+    };
+    monthly_trends_api_v1_analytics_tools_monthly_trends_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsTrendsResponse"];
+                };
+            };
+        };
+    };
+    list_rules_api_v1_recurring_get: {
+        parameters: {
+            query?: {
+                /** @description Filter by status */
+                status?: ("active" | "paused" | "cancelled") | null;
+                /** @description Page size (1-100) */
+                limit?: number;
+                /** @description Page offset */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringRuleListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_rule_api_v1_recurring_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringRuleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringRuleDataResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_rule_api_v1_recurring__rule_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringRuleDataResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_rule_api_v1_recurring__rule_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecurringRuleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringRuleDataResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pause_rule_api_v1_recurring__rule_id__pause_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringRuleDataResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resume_rule_api_v1_recurring__rule_id__resume_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringRuleDataResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_rule_api_v1_recurring__rule_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringRuleDataResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_occurrences_api_v1_recurring__rule_id__occurrences_get: {
+        parameters: {
+            query?: {
+                /** @description Page size (1-100) */
+                limit?: number;
+                /** @description Page offset */
+                offset?: number;
+            };
+            header?: never;
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecurringOccurrenceListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_budgets_api_v1_budgets_get: {
+        parameters: {
+            query?: {
+                /** @description Page size (1-100) */
+                limit?: number;
+                /** @description Page offset */
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_budget_api_v1_budgets_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetDataResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    recommend_budget_api_v1_budgets_recommend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetRecommendationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetRecommendationDataResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_budget_api_v1_budgets__budget_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                budget_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetDataResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_budget_api_v1_budgets__budget_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                budget_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_budget_api_v1_budgets__budget_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                budget_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BudgetUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BudgetDataResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_notifications_api_v1_notifications_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+                unread_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationListResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    unread_count_api_v1_notifications_unread_count_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UnreadCountResponse"];
+                };
+            };
+        };
+    };
+    mark_all_read_api_v1_notifications_read_all_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkAllReadResponse"];
+                };
+            };
+        };
+    };
+    mark_read_api_v1_notifications__notification_id__read_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                notification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ocr_draft_api_v1_ocr_ocr_draft_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["Body_ocr_draft_api_v1_ocr_ocr_draft_post"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptDraftResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ocr_confirm_api_v1_ocr_ocr_confirm_post: {
+        parameters: {
+            query: {
+                draft_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReceiptConfirmResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_preferences_api_v1_notification_preferences_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesResponse"];
+                };
+            };
+        };
+    };
+    update_preferences_api_v1_notification_preferences_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotificationPreferencesUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationPreferencesResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

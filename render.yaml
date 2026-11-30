@@ -58,3 +58,6 @@ services:
         sync: false
       - key: GROQ_API_KEY
         sync: false
+      # T-75: Google OAuth web client id (same value as the app's EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID).
+      - key: GOOGLE_CLIENT_ID
+        sync: false

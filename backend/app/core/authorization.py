@@ -81,6 +81,8 @@ PROTECTED_FIELDS: Set[str] = {
     # Credentials & security
     "hashed_password",
     "hashedPassword",
+    "google_sub",
+    "googleSub",
     "email",
 }
 

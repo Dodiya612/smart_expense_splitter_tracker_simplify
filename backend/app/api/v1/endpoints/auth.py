@@ -3,7 +3,8 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
+from starlette.concurrency import run_in_threadpool
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +13,7 @@ from app.api.rate_limit_deps import limit_by_ip, limit_by_user
 from app.core.authorization import Action, SessionPolicy
 from app.core.config import settings
 from app.core.database import get_db
+from app.core.google_auth import GoogleTokenError, GoogleUnavailableError, verify_google_id_token
 from app.core.password_strength import (
     MIN_PASSWORD_LENGTH,
     MIN_PASSWORD_SCORE,
@@ -19,6 +21,7 @@ from app.core.password_strength import (
 )
 from app.core.rate_limiter import (
     RATE_LIMIT_RESPONSES,
+    Hit,
     clear,
     get_client_ip,
     get_policy,
@@ -40,6 +43,7 @@ from app.schemas.auth import (
     AuthResponse,
     ChangePasswordRequest,
     ChangePasswordResponse,
+    GoogleSignInRequest,
     LogoutRequest,
     MessageResponse,
     RefreshTokenRequest,
@@ -56,6 +60,58 @@ from app.services import notifications, recurring_service
 router = APIRouter()
 
 LOGIN_LIMIT_MESSAGE = "Too many failed login attempts. Please try again in {n} seconds."
+
+INVALID_CREDENTIALS = {"code": "INVALID_CREDENTIALS", "message": "Invalid email or password."}
+ACCOUNT_INACTIVE = {"code": "ACCOUNT_INACTIVE", "message": "User account is inactive."}
+
+
+async def _start_session(
+    db: AsyncSession, user: User, *, remember: bool, device_label: Optional[str]
+) -> tuple[str, uuid.UUID]:
+    """Create a refresh-token row with a fresh family and commit it (together with any
+    pending change, such as a new or linked Google user). Returns (raw token, family id)."""
+    raw_refresh_token = generate_refresh_token()
+    family_id = uuid.uuid4()
+    now = datetime.now(timezone.utc)
+    if remember:
+        expires_at = now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+    else:
+        expires_at = now + timedelta(hours=settings.REFRESH_TOKEN_EXPIRE_HOURS_WITHOUT_REMEMBER)
+    db.add(
+        RefreshToken(
+            user_id=user.id,
+            family_id=family_id,
+            token_hash=hash_refresh_token(raw_refresh_token),
+            parent_id=None,
+            is_revoked=False,
+            expires_at=expires_at,
+            remember=remember,
+            device_label=device_label,
+            last_seen=now,
+            created_at=now,
+        )
+    )
+    await db.commit()
+    return raw_refresh_token, family_id
+
+
+def _session_response(user: User, raw_refresh_token: str, family_id: uuid.UUID) -> AuthResponse:
+    """The access + refresh token pair returned by every sign-in route."""
+    access_token = create_access_token(
+        user_id=user.id,
+        email=user.email,
+        session_id=family_id,
+        token_version=user.token_version or 0,
+    )
+    return AuthResponse(
+        user=UserResponse(id=str(user.id), name=user.name, email=user.email),
+        tokens=TokenBundle(
+            access_token=access_token,
+            refresh_token=raw_refresh_token,
+            token_type="bearer",
+            expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
+        ),
+    )
 
 
 async def _handle_signup(payload: UserSignupRequest, db: AsyncSession) -> AuthResponse:
@@ -207,8 +263,9 @@ async def login(
     )
     user = result.scalar_one_or_none()
 
-    if not user:
-        # Preempt user enumeration via timing attack equalization
+    if not user or user.hashed_password is None:
+        # Preempt user enumeration via timing attack equalization. A Google-only account
+        # (T-75) has no password, so it gets exactly the same answer as an unknown email.
         verify_dummy_password(payload.password)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -237,29 +294,9 @@ async def login(
         )
 
     # Issue new refresh token with fresh family_id
-    raw_refresh_token = generate_refresh_token()
-    token_hash = hash_refresh_token(raw_refresh_token)
-    family_id = uuid.uuid4()
-    now = datetime.now(timezone.utc)
-    if payload.remember_me:
-        expires_at = now + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
-    else:
-        expires_at = now + timedelta(hours=settings.REFRESH_TOKEN_EXPIRE_HOURS_WITHOUT_REMEMBER)
-
-    refresh_token_row = RefreshToken(
-        user_id=user.id,
-        family_id=family_id,
-        token_hash=token_hash,
-        parent_id=None,
-        is_revoked=False,
-        expires_at=expires_at,
-        remember=payload.remember_me,
-        device_label=payload.device_label,
-        last_seen=now,
-        created_at=now,
+    raw_refresh_token, family_id = await _start_session(
+        db, user, remember=payload.remember_me, device_label=payload.device_label
     )
-    db.add(refresh_token_row)
-    await db.commit()
 
     # Only after the session is saved (if saving fails, every attempt stays counted, US-34):
     #  * clear the account-and-address counter and the account-only counter for this account;
@@ -274,26 +311,97 @@ async def login(
     # so a slow or failing generator cannot delay or break a successful login.
     await recurring_service.catch_up_after_login(user.id)
 
-    access_token = create_access_token(
-        user_id=user.id,
-        email=user.email,
-        session_id=family_id,
-        token_version=user.token_version or 0,
-    )
+    return _session_response(user, raw_refresh_token, family_id)
 
-    return AuthResponse(
-        user=UserResponse(
-            id=str(user.id),
-            name=user.name,
-            email=user.email,
-        ),
-        tokens=TokenBundle(
-            access_token=access_token,
-            refresh_token=raw_refresh_token,
-            token_type="bearer",
-            expires_in=settings.ACCESS_TOKEN_EXPIRE_MINUTES * 60,
-        ),
-    )
+
+async def _find_or_create_google_user(db: AsyncSession, sub: str, email: str, name: str) -> User:
+    """Find the user by Google id, else by email (linking the Google id), else create one
+    without a password. Pending changes are committed together with the new session."""
+    user = (await db.execute(select(User).where(User.google_sub == sub))).scalar_one_or_none()
+    if user is not None:
+        return user
+    user = (
+        await db.execute(select(User).where(func.lower(User.email) == email).with_for_update())
+    ).scalar_one_or_none()
+    if user is not None:
+        if user.google_sub is not None and user.google_sub != sub:
+            # The email already belongs to a different Google account: refuse, never relink.
+            raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=INVALID_CREDENTIALS)
+        user.google_sub = sub
+        return user
+    user = User(email=email, name=name, hashed_password=None, google_sub=sub, is_active=True)
+    db.add(user)
+    await db.flush()
+    return user
+
+
+@router.post(
+    "/google",
+    response_model=AuthResponse,
+    status_code=status.HTTP_200_OK,
+    responses=RATE_LIMIT_RESPONSES,
+    summary="Sign in with a Google ID token",
+    description=(
+        "T-75: verifies the Google ID token (RS256 signature against Google's keys, audience = "
+        "GOOGLE_CLIENT_ID, Google issuer, not expired, email verified), then finds the user by "
+        "Google id, else by email (linking the Google id), else creates one without a password. "
+        "Returns the same token pair as /auth/login. 503 when GOOGLE_CLIENT_ID is not set."
+    ),
+)
+async def google_sign_in(
+    request: Request, payload: GoogleSignInRequest, db: AsyncSession = Depends(get_db)
+) -> AuthResponse:
+    if not settings.GOOGLE_CLIENT_ID:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "GOOGLE_SIGN_IN_NOT_CONFIGURED", "message": "Google sign-in is not configured."},
+        )
+
+    # Same limiter as /auth/login: the per-address ceiling before the token is checked (it
+    # needs a verified client address, see TRUSTED_CLIENT_IP_HEADER), and the per-account
+    # ceiling as soon as the token names an account.
+    client_ip = get_client_ip(request)
+    hits: list[Hit] = []
+    if client_ip is not None:
+        hits += await reserve([(get_policy("login_ip"), client_ip)], message=LOGIN_LIMIT_MESSAGE)
+
+    try:
+        identity = await run_in_threadpool(
+            verify_google_id_token, payload.id_token, settings.GOOGLE_CLIENT_ID, payload.nonce
+        )
+    except GoogleUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail={"code": "GOOGLE_UNAVAILABLE", "message": "Google sign-in is unavailable right now. Please try again."},
+        ) from exc
+    except GoogleTokenError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail={"code": "INVALID_GOOGLE_TOKEN", "message": "Google sign-in could not be verified. Please try again."},
+        ) from exc
+
+    hits += await reserve([(get_policy("login_account"), identity.email)], message=LOGIN_LIMIT_MESSAGE)
+
+    try:
+        user = await _find_or_create_google_user(db, identity.sub, identity.email, identity.name)
+    except IntegrityError as exc:
+        # A parallel first sign-in created the same user or link a moment earlier.
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail={"code": "GOOGLE_SIGN_IN_CONFLICT", "message": "Please try signing in again."},
+        ) from exc
+    if not user.is_active:
+        await db.rollback()
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail=ACCOUNT_INACTIVE)
+
+    raw_refresh_token, family_id = await _start_session(db, user, remember=False, device_label=None)
+
+    # As after a password login: give the address slot back and clear the account counter.
+    await refund(hits, {"login_ip"})
+    await clear(get_policy("login_account"), identity.email)
+    await recurring_service.catch_up_after_login(user.id)
+    return _session_response(user, raw_refresh_token, family_id)
 
 
 @router.post(
@@ -711,6 +819,14 @@ async def change_password(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail={"code": "UNAUTHORIZED", "message": "Authentication required."},
             headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    if user.hashed_password is None:
+        # T-75: a Google-only account has no password to change.
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail={"code": "GOOGLE_ACCOUNT", "message": "This account uses Google sign-in."},
         )
 
     # 400, not 401: a 401 tells the client its session is invalid (it would refresh and

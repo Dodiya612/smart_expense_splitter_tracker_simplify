@@ -80,6 +80,10 @@ class Settings(BaseSettings):
     JWT_ISSUER: str = "smart-expense-splitter"
     JWT_AUDIENCE: str = "smart-expense-splitter-app"
 
+    # "Continue with Google" (T-75): the OAuth web client id the ID tokens are issued for.
+    # Empty = Google sign-in is switched off (POST /auth/google answers 503).
+    GOOGLE_CLIENT_ID: str = ""
+
     # Login Rate Limiting Configuration
     # Rate limiting (T-39). Counters live in PostgreSQL (rate_limit_buckets), so limits hold
     # across workers and instances. Every limit is "<max> requests per <window> seconds".

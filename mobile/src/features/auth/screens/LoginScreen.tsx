@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { ScreenContainer } from '@/components/ui/ScreenContainer';
 import { AuthErrorBanner } from '@/features/auth/components/AuthErrorBanner';
 import { AuthHeader } from '@/features/auth/components/AuthHeader';
+import { GoogleSignInSection } from '@/features/auth/components/GoogleSignInSection';
 import { useKeyboardAwareScroll } from '@/features/auth/hooks/useKeyboardAwareScroll';
 import { useLogin } from '@/features/auth/hooks/useLogin';
 import { AuthFormErrors, LoginFormValues } from '@/features/auth/types';
@@ -106,6 +107,10 @@ export function LoginScreen() {
             disabled={isLoading}
           />
           <Button label="Log in" variant="primary" fullWidth loading={isLoading} disabled={isLoading} onPress={handleSubmit} />
+          <GoogleSignInSection
+            disabled={isLoading}
+            onSignedIn={() => router.replace((consumePendingJoinPath() ?? '/(tabs)/home') as Href)}
+          />
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Don't have an account? Sign up"
