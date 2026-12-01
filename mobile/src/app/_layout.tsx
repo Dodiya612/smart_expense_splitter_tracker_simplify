@@ -10,6 +10,7 @@ import {
   Inter_600SemiBold,
   Inter_700Bold,
 } from '@expo-google-fonts/inter';
+import { SignedInGuard } from '@/features/auth/components/SignedInGuard';
 import { AuthProvider } from '@/features/auth/context/AuthContext';
 import { initializeSecureStorage } from '@/services/auth/secureStoreAdapter';
 import { useTheme } from '@/theme';
@@ -44,6 +45,7 @@ export default function RootLayout() {
       <View style={{ flex: 1, backgroundColor: theme.colors.background }}>
         <StatusBar style="dark" />
         <Stack
+          screenLayout={({ route, children }) => <SignedInGuard route={route}>{children}</SignedInGuard>}
           screenOptions={{
             headerShown: false,
             contentStyle: { backgroundColor: theme.colors.background },
