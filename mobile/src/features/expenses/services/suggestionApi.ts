@@ -1,100 +1,180 @@
 /**
- * T-23b / US-26 – Suggestion API stub.
+ * T-23b / US-26 – Category suggestion API (B5: now calls the real backend).
  *
- * The real endpoint is  POST /api/v1/suggestions  (implemented by T-23).
- * This stub simulates the three-layer pipeline described in US-26:
- *   Layer 1 – user-history match (fastest, < 5 ms)
- *   Layer 2 – on-server TF-IDF + logistic regression (< 50 ms)
- *   Layer 3 – LLM fallback when classifier confidence < 60 %
+ *   POST /api/v1/ai/category-suggestion           { description }
+ *   POST /api/v1/ai/category-suggestion/feedback  { description, suggestedCategoryId,
+ *                                                   chosenCategoryId, accepted, confidence, source }
+ *
+ * The backend runs the three-layer pipeline (user history -> ML classifier ->
+ * LLM fallback below 60% confidence) and answers with a category UUID. The
+ * form uses short ids ('food', ...), so UUIDs are mapped both ways with
+ * utils/categoryIds.ts, the same mapping the expense API uses.
+ *
+ * A suggestion is best-effort and must never block saving (US-26):
+ *  - every request has its own timeout (SUGGESTION_TIMEOUT_MS);
+ *  - any error, timeout or unexpected reply gives `null` (no chip), never a throw;
+ *  - a category the form doesn't know (e.g. a custom one) is not shown.
  *
  * `fetchCategorySuggestion` is debounced at the call-site (useCategorySuggestion);
  * this function itself makes one API request per call.
- *
- * The user's final choice is posted back via `postSuggestionFeedback` so the
- * first-layer user-history improves over time (US-26).
  */
 
-import type { SuggestionFeedback, SuggestionResponse } from '../types';
-
-// ── Types ─────────────────────────────────────────────────────────────────────
+import { fastApiClient } from '@/services/api/fastApiClient';
+import { CATEGORIES } from '../types';
+import type { SuggestionFeedback, SuggestionResponse, SuggestionSource } from '../types';
+import { fromServerCategoryId, toServerCategoryId } from '../utils/categoryIds';
 
 // Re-exported from types; declared here for documentation proximity.
 export type { SuggestionResponse, SuggestionFeedback };
 
-// ── Stub ──────────────────────────────────────────────────────────────────────
+export const SUGGESTION_ENDPOINT = '/api/v1/ai/category-suggestion';
+export const SUGGESTION_FEEDBACK_ENDPOINT = '/api/v1/ai/category-suggestion/feedback';
 
-/** Simple keyword → category map used by the stub. */
-const KEYWORD_MAP: Record<string, string> = {
-  uber: 'transport',
-  ola: 'transport',
-  auto: 'transport',
-  metro: 'transport',
-  bus: 'transport',
-  train: 'transport',
-  flight: 'transport',
-  hotel: 'transport',
-  zomato: 'food',
-  swiggy: 'food',
-  restaurant: 'food',
-  coffee: 'food',
-  cafe: 'food',
-  pizza: 'food',
-  dinner: 'food',
-  lunch: 'food',
-  grocery: 'groceries',
-  bigbasket: 'groceries',
-  blinkit: 'groceries',
-  zepto: 'groceries',
-  pharmacy: 'health',
-  doctor: 'health',
-  hospital: 'health',
-  medicine: 'health',
-  movie: 'entertainment',
-  netflix: 'entertainment',
-  spotify: 'entertainment',
-  game: 'entertainment',
-  electricity: 'utilities',
-  wifi: 'utilities',
-  internet: 'utilities',
-  rent: 'rent',
-  amazon: 'shopping',
-  flipkart: 'shopping',
-  clothes: 'shopping',
-};
+/** Give up on a suggestion after this long; the user just picks a category. */
+export const SUGGESTION_TIMEOUT_MS = 5000;
 
-function stubClassify(description: string): { categoryId: string; confidence: number } {
-  const lower = description.toLowerCase();
-  for (const [keyword, categoryId] of Object.entries(KEYWORD_MAP)) {
-    if (lower.includes(keyword)) {
-      return { categoryId, confidence: 0.82 };
-    }
+/** The backend rejects descriptions longer than this (CategorySuggestionRequest). */
+export const SUGGESTION_DESCRIPTION_MAX = 500;
+
+const SOURCES: readonly SuggestionSource[] = ['history', 'classifier', 'llm', 'rule_fallback'];
+const KNOWN_FORM_IDS = new Set(CATEGORIES.map((c) => c.id));
+
+/** Trim and cut to the backend's limit; '' means "nothing to send". */
+export function normaliseDescription(description: string): string {
+  return description.trim().slice(0, SUGGESTION_DESCRIPTION_MAX).trim();
+}
+
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null;
+}
+
+function firstString(record: Record<string, unknown>, keys: readonly string[]): string | null {
+  for (const key of keys) {
+    const value = record[key];
+    if (typeof value === 'string' && value.trim()) return value.trim();
   }
-  return { categoryId: 'other', confidence: 0.45 };
+  return null;
 }
 
+/**
+ * Turn the server reply `{ data: { categoryId, confidence, source, ... } }`
+ * into a form suggestion, or `null` when it can't be used. Accepts camelCase
+ * (what the server sends) and snake_case.
+ */
+export function parseSuggestionResponse(raw: unknown): SuggestionResponse | null {
+  const data = asRecord(asRecord(raw)?.data);
+  if (!data) return null;
+
+  const serverId = firstString(data, [
+    'categoryId',
+    'suggestedCategoryId',
+    'category_id',
+    'suggested_category_id',
+  ]);
+  if (!serverId) return null;
+
+  const categoryId = fromServerCategoryId(serverId);
+  if (!KNOWN_FORM_IDS.has(categoryId)) return null;
+
+  const confidence = data.confidence;
+  if (typeof confidence !== 'number' || !Number.isFinite(confidence)) return null;
+  if (confidence < 0 || confidence > 1) return null;
+
+  const rawSource = data.source;
+  const source: SuggestionSource = SOURCES.includes(rawSource as SuggestionSource)
+    ? (rawSource as SuggestionSource)
+    : 'classifier';
+
+  return { categoryId, confidence, source };
+}
+
+function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('SUGGESTION_TIMEOUT')), timeoutMs);
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (err: unknown) => {
+        clearTimeout(timer);
+        reject(err);
+      }
+    );
+  });
+}
+
+export interface SuggestionRequestOptions {
+  /** Overrides SUGGESTION_TIMEOUT_MS (used by tests). */
+  timeoutMs?: number;
+}
+
+/**
+ * Ask the backend for a category. Resolves to `null` when there is nothing to
+ * suggest or anything goes wrong, so the caller never has to handle an error.
+ */
 export async function fetchCategorySuggestion(
-  description: string
+  description: string,
+  options: SuggestionRequestOptions = {}
 ): Promise<SuggestionResponse | null> {
-  if (!description.trim()) return null;
+  const text = normaliseDescription(description);
+  if (!text) return null;
 
-  // TODO: replace with  POST /api/v1/suggestions  { description }
-  await new Promise((r) => setTimeout(r, 120)); // simulate < 200 ms
-
-  const { categoryId, confidence } = stubClassify(description);
-
-  return {
-    categoryId,
-    confidence,
-    // source indicates which pipeline layer answered (for analytics).
-    source: confidence >= 0.6 ? 'classifier' : 'llm',
-  };
+  try {
+    const raw = await withTimeout(
+      fastApiClient.post<unknown>(SUGGESTION_ENDPOINT, { description: text }),
+      options.timeoutMs ?? SUGGESTION_TIMEOUT_MS
+    );
+    return parseSuggestionResponse(raw);
+  } catch {
+    return null;
+  }
 }
 
+/** The request body for the feedback endpoint (server category UUIDs). */
+export function buildFeedbackBody(feedback: SuggestionFeedback): Record<string, unknown> | null {
+  const description = normaliseDescription(feedback.description);
+  if (!description) return null;
+
+  const body: Record<string, unknown> = {
+    description,
+    suggestedCategoryId: toServerCategoryId(feedback.suggestedCategoryId),
+    chosenCategoryId: toServerCategoryId(feedback.chosenCategoryId),
+    accepted: feedback.accepted,
+  };
+  if (
+    typeof feedback.confidence === 'number' &&
+    Number.isFinite(feedback.confidence) &&
+    feedback.confidence >= 0 &&
+    feedback.confidence <= 1
+  ) {
+    body.confidence = feedback.confidence;
+  }
+  if (feedback.source && SOURCES.includes(feedback.source)) {
+    body.source = feedback.source;
+  }
+  return body;
+}
+
+/**
+ * Send the user's final choice so the history layer learns (US-26).
+ * Fire-and-forget: never throws and never blocks the form save.
+ */
 export async function postSuggestionFeedback(
-  feedback: SuggestionFeedback
+  feedback: SuggestionFeedback,
+  options: SuggestionRequestOptions = {}
 ): Promise<void> {
-  // TODO: replace with  POST /api/v1/suggestions/feedback  { ... }
-  // Fire-and-forget; never blocks the form save.
-  await new Promise((r) => setTimeout(r, 0));
-  // In production: fetch('/api/v1/suggestions/feedback', { method:'POST', body: JSON.stringify(feedback) })
+  const body = buildFeedbackBody(feedback);
+  if (!body) return;
+
+  try {
+    await withTimeout(
+      fastApiClient.post<unknown>(SUGGESTION_FEEDBACK_ENDPOINT, body),
+      options.timeoutMs ?? SUGGESTION_TIMEOUT_MS
+    );
+  } catch {
+    // Feedback is optional; a failure must not reach the user.
+  }
 }

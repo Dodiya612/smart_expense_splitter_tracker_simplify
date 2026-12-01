@@ -125,12 +125,16 @@ export interface UpdateExpensePayload extends CreateExpensePayload {
 
 // ── T-23b: AI Category Suggestion (US-26) ────────────────────────────────────
 
+/** Which pipeline layer answered (matches the backend's `source` values). */
+export type SuggestionSource = 'history' | 'classifier' | 'llm' | 'rule_fallback';
+
 export interface SuggestionResponse {
+  /** Form category id ('food', …), already mapped from the server UUID */
   categoryId: string;
   /** 0–1 confidence score from the classifier */
   confidence: number;
-  /** Which pipeline layer answered: user-history | classifier | llm */
-  source: 'history' | 'classifier' | 'llm';
+  /** Which pipeline layer answered: user-history | classifier | llm | rule_fallback */
+  source: SuggestionSource;
 }
 
 export interface SuggestionFeedback {
@@ -142,4 +146,8 @@ export interface SuggestionFeedback {
   chosenCategoryId: string;
   /** Whether the user accepted the suggestion without changing it */
   accepted: boolean;
+  /** Confidence shown with the suggestion (optional) */
+  confidence?: number;
+  /** Layer that produced the suggestion (optional; server default 'classifier') */
+  source?: SuggestionSource;
 }

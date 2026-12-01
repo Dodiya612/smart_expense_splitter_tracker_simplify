@@ -60,10 +60,14 @@ export function useCategorySuggestion({
   // Keep the last description that produced a suggestion for feedback.
   const lastDescriptionRef = useRef<string>('');
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // B5: the real API can answer out of order; only the newest request may
+  // update the chip, so a slow reply for old text never replaces a newer one.
+  const requestIdRef = useRef(0);
 
   useEffect(() => {
     // Clear previous debounce
     if (debounceRef.current) clearTimeout(debounceRef.current);
+    const requestId = ++requestIdRef.current;
 
     if (!description.trim()) {
       setSuggestion(null);
@@ -76,6 +80,7 @@ export function useCategorySuggestion({
     debounceRef.current = setTimeout(async () => {
       try {
         const result = await fetchCategorySuggestion(description);
+        if (requestId !== requestIdRef.current) return;
         lastDescriptionRef.current = description;
 
         if (result) {
@@ -90,9 +95,9 @@ export function useCategorySuggestion({
         }
       } catch {
         // Never block the form on a suggestion error (US-26).
-        setSuggestion(null);
+        if (requestId === requestIdRef.current) setSuggestion(null);
       } finally {
-        setIsLoading(false);
+        if (requestId === requestIdRef.current) setIsLoading(false);
       }
     }, DEBOUNCE_MS);
 
@@ -112,6 +117,8 @@ export function useCategorySuggestion({
       suggestedCategoryId: suggestion.categoryId,
       chosenCategoryId: accepted,
       accepted: true,
+      confidence: suggestion.confidence,
+      source: suggestion.source,
     }).catch(() => {});
 
     setSuggestion(null);
@@ -127,6 +134,8 @@ export function useCategorySuggestion({
         suggestedCategoryId: suggestion.categoryId,
         chosenCategoryId,
         accepted: false,
+        confidence: suggestion.confidence,
+        source: suggestion.source,
       }).catch(() => {});
 
       setSuggestion(null);
