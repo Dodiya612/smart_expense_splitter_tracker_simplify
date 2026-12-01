@@ -31,7 +31,7 @@ services:
       - key: PORT
         value: "10000"
       - key: CORS_ORIGINS
-        value: '["https://coinscious.vercel.app"]'
+        value: '["https://coinscious-three.vercel.app"]'
       # Production secrets - set in Render dashboard (sync: false prevents hardcoding):
       - key: DATABASE_URL
         sync: false
