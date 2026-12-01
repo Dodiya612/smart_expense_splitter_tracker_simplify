@@ -105,13 +105,24 @@ PAYMENT_MODE_PATTERNS = [
 # OCR often misreads the rupee sign: as "R", "z", "?", "%", "·", "₴", "€" and similar.
 # A currency marker is therefore INR / Rs / ₹, a lone R or z stuck to the digits, or any
 # single symbol character. A leading "2" is NOT treated as a misread sign: that would
-# change real amounts.
-_CURRENCY = r"(?:INR|Rs\.?|₹|[Rz](?=\d)|[^\w\s(])?"
+# change real amounts. A minus (-, − or –) is NOT a currency sign either: it makes the
+# amount negative (B16: "TOTAL: -99880.00" was read as a positive 99,880).
+# Used inside character classes, so the hyphen is escaped (unescaped it would form a range).
+_MINUS = r"\-−–"
+_CURRENCY = rf"(?:INR|Rs\.?|₹|[Rz](?=\d)|[^\w\s({_MINUS}])?"
+# An optional minus sign between the currency marker and the digits: "-99880.00",
+# "- 99880.00" (after a colon), "Rs -99880", "₹-99880".
+_SIGN = rf"([{_MINUS}][ \t]?)?"
+# What may follow a label before its value: a colon, or a dash used as a separator, which is
+# always followed by a space ("TOTAL - 409.50"). A dash stuck to the digits is a minus sign.
+_LABEL_SEP = r"[ \t]*(?::|-(?=[ \t]))?"
 # A money amount: 1,234.50 / 1234.50 / 1234. Not part of a longer number or word, and not a
 # percentage such as the 5 in "GST (5%)".
 _AMOUNT = r"(\d{1,3}(?:,\d{2,3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)(?![\d%])"
 # A line that is only an amount (with an optional misread currency sign).
 _AMOUNT_ONLY_LINE_RE = re.compile(rf"^\s*{_CURRENCY}\s?{_AMOUNT}\s*$")
+# The same, allowing a minus sign (used to notice a negative value printed under a label).
+_SIGNED_AMOUNT_ONLY_LINE_RE = re.compile(rf"^\s*{_CURRENCY}\s?{_SIGN}{_CURRENCY}\s?{_AMOUNT}\s*$")
 # A line that is only a small whole number (a quantity column).
 _QTY_ONLY_LINE_RE = re.compile(r"^\s*(\d{1,3}(?:\.\d+)?)\s*(?:x|X|nos?|pcs?)?\s*$")
 # How many lines after a label OCR may put its value (column layouts list labels first).
@@ -125,8 +136,16 @@ def _to_float(raw: str) -> float | None:
         return None
 
 
-def _values_after(text: str, match: re.Match[str]) -> list[float]:
-    """Amounts that belong to one label occurrence.
+def _signed(m: re.Match[str]) -> float | None:
+    """The value of a match made with _SIGN then _AMOUNT: negative when a minus was printed."""
+    v = _to_float(m.group(2))
+    if v is None:
+        return None
+    return -v if m.group(1) else v
+
+
+def _signed_values_after(text: str, match: re.Match[str]) -> list[float]:
+    """Amounts that belong to one label occurrence, negative when printed with a minus.
 
     Either the amount right after the label on the same line (as before), or, when nothing
     follows the label on its line, the amount-only lines just below it: OCR of a column
@@ -134,35 +153,43 @@ def _values_after(text: str, match: re.Match[str]) -> list[float]:
     """
     line_end = text.find("\n", match.end())
     rest = text[match.end() : line_end if line_end != -1 else len(text)]
-    same = re.match(rf"[ \t]*{_CURRENCY}[ \t]?{_AMOUNT}", rest)
+    same = re.match(rf"[ \t]*{_CURRENCY}[ \t]?{_SIGN}{_CURRENCY}[ \t]?{_AMOUNT}", rest)
     if same:
-        v = _to_float(same.group(1))
-        return [v] if v is not None and v > 0 else []
+        v = _signed(same)
+        return [v] if v else []
     if rest.strip() or line_end == -1:
         return []
     values: list[float] = []
     following = [ln for ln in text[line_end + 1 :].splitlines() if ln.strip()]
     for ln in following[: _VALUE_LOOKAHEAD_LINES + 1]:
-        am = _AMOUNT_ONLY_LINE_RE.match(ln)
+        am = _SIGNED_AMOUNT_ONLY_LINE_RE.match(ln)
         if am:
-            v = _to_float(am.group(1))
-            if v is not None and v > 0:
+            v = _signed(am)
+            if v:
                 values.append(v)
     if values:
         return values
     # OCR of a tilted photo can put a row's value on the line BEFORE its label.
     preceding = [ln for ln in text[: match.start()].splitlines() if ln.strip()]
     if preceding:
-        am = _AMOUNT_ONLY_LINE_RE.match(preceding[-1])
+        am = _SIGNED_AMOUNT_ONLY_LINE_RE.match(preceding[-1])
         if am:
-            v = _to_float(am.group(1))
-            if v is not None and v > 0:
+            v = _signed(am)
+            if v:
                 values.append(v)
     return values
 
 
+def _values_after(text: str, match: re.Match[str]) -> list[float]:
+    """The positive amounts of one label occurrence; a value printed negative is never used."""
+    return [v for v in _signed_values_after(text, match) if v > 0]
+
+
 # Amounts written with paise (e.g. 149.00): dates, phone and bill numbers never look like this.
-_PAISE_AMOUNT_RE = re.compile(rf"(?<![\w.,]){_CURRENCY}\s?(\d{{1,3}}(?:,\d{{2,3}})+\.\d{{2}}|\d+\.\d{{2}})(?![\d%])")
+# An amount with a minus stuck to it ("Discount -100000.00", "Rs -50.00") is never matched.
+_PAISE_AMOUNT_RE = re.compile(
+    rf"(?<![\w.,{_MINUS}]){_CURRENCY}\s?(?<![{_MINUS}])(\d{{1,3}}(?:,\d{{2,3}})+\.\d{{2}}|\d+\.\d{{2}})(?![\d%])"
+)
 
 
 def _printed_amounts(text: str) -> list[float]:
@@ -179,11 +206,16 @@ def _same(a: float, b: float) -> bool:
     return abs(a - b) < 0.005
 
 
-def _amounts_after_label(text: str, label: str, *, last: bool) -> list[float]:
-    """Amounts for the first (or last) occurrence of a label that has any."""
+def _amounts_after_label(text: str, label: str, *, last: bool, signed: bool = False) -> list[float]:
+    """Amounts for the first (or last) occurrence of a label that has any.
+
+    With ``signed`` a value printed with a minus is returned as a negative number instead of
+    being skipped, so callers can tell a negative total from a missing one.
+    """
+    read = _signed_values_after if signed else _values_after
     matches = list(re.finditer(label, text, re.IGNORECASE))
     for m in reversed(matches) if last else matches:
-        values = _values_after(text, m)
+        values = read(text, m)
         if values:
             return values
     return []
@@ -231,10 +263,16 @@ class RuleParser:
         total_amt, conf_total = cls.extract_total(raw)
         subtotal = cls.extract_subtotal(raw)
         tax = cls.extract_tax(raw)
-        total_amt, conf_total = cls.reconcile_total(raw, total_amt, conf_total, subtotal, tax)
-        total_amt, conf_total, subtotal, tax = cls.reconcile_with_arithmetic(
-            raw, total_amt, conf_total, subtotal, tax
-        )
+        if cls.total_is_negative(raw):
+            # B16: a bill whose total is printed negative (a credit note, a refund or a
+            # tampered bill) has no amount to suggest. Leave it empty for manual entry and do
+            # not let the reconcile steps pick another number instead.
+            total_amt, conf_total = None, 0.0
+        else:
+            total_amt, conf_total = cls.reconcile_total(raw, total_amt, conf_total, subtotal, tax)
+            total_amt, conf_total, subtotal, tax = cls.reconcile_with_arithmetic(
+                raw, total_amt, conf_total, subtotal, tax
+            )
         payment_mode = cls.extract_payment_mode(raw)
         items, conf_items = cls.extract_items(lines)
         category = cls.suggest_category(merchant, raw)
@@ -406,7 +444,7 @@ class RuleParser:
     def extract_total(cls, text: str) -> tuple[float | None, float]:
         """Extract final payable total amount, filtering out subtotals and discounts."""
         for kw in TOTAL_KEYWORDS:
-            values = _amounts_after_label(text, rf"\b{kw}[ \t]*[:\-]?", last=True)
+            values = _amounts_after_label(text, rf"\b{kw}{_LABEL_SEP}", last=True)
             if values:
                 conf = 0.98 if "TOTAL" in kw or "NET" in kw else 0.90
                 return values[0], conf
@@ -416,10 +454,22 @@ class RuleParser:
     def total_candidates(cls, text: str) -> list[float]:
         """Every amount printed after the first total keyword that has one."""
         for kw in TOTAL_KEYWORDS:
-            values = _amounts_after_label(text, rf"\b{kw}[ \t]*[:\-]?", last=True)
+            values = _amounts_after_label(text, rf"\b{kw}{_LABEL_SEP}", last=True)
             if values:
                 return values
         return []
+
+    @classmethod
+    def total_is_negative(cls, text: str) -> bool:
+        """True when the total that extract_total would read is printed with a minus sign.
+
+        Same keyword order and occurrence as extract_total, but the value keeps its sign.
+        """
+        for kw in TOTAL_KEYWORDS:
+            values = _amounts_after_label(text, rf"\b{kw}{_LABEL_SEP}", last=True, signed=True)
+            if values:
+                return values[0] < 0
+        return False
 
     @classmethod
     def reconcile_total(
@@ -491,7 +541,7 @@ class RuleParser:
     def extract_subtotal(cls, text: str) -> float | None:
         """Extract subtotal or taxable amount if present."""
         for kw in SUBTOTAL_KEYWORDS:
-            values = _amounts_after_label(text, rf"\b{kw}[ \t]*[:\-]?", last=False)
+            values = _amounts_after_label(text, rf"\b{kw}{_LABEL_SEP}", last=False)
             if values:
                 return values[0]
         return None
@@ -500,7 +550,7 @@ class RuleParser:
     def extract_tax(cls, text: str) -> float | None:
         """Extract tax amount (CGST, SGST, IGST, VAT) if present."""
         for kw in TAX_KEYWORDS:
-            label = rf"\b{kw}[ \t]*(?:@[ \t]*[\d\.]+%|\([\d\.]+%\))?[ \t]*[:\-]?"
+            label = rf"\b{kw}[ \t]*(?:@[ \t]*[\d\.]+%|\([\d\.]+%\))?{_LABEL_SEP}"
             values = _amounts_after_label(text, label, last=False)
             if values:
                 return values[0]
