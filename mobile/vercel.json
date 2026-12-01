@@ -5,7 +5,7 @@
   "outputDirectory": "dist",
   "cleanUrls": true,
   "rewrites": [
-    { "source": "/groups/:id", "destination": "/groups/[id].html" },
-    { "source": "/join/:code", "destination": "/join/[code].html" }
+    { "source": "/groups/:id", "destination": "/groups/[id]" },
+    { "source": "/join/:code", "destination": "/join/[code]" }
   ]
 }
