@@ -17,6 +17,8 @@ export interface GroupSummary {
   createdAt: string;
   memberCount: number;
   currentUserRole: GroupRole;
+  /** Set once an admin archives the group (B15); the group is then read-only. */
+  archivedAt?: string;
 }
 
 export interface GroupMember {
@@ -39,6 +41,17 @@ export interface GroupDetail {
   currentUserRole?: GroupRole;
   /** Only present right after creating a group; the server keeps just a hash. */
   joinCode?: string;
+  /** Set once an admin archives the group (B15); the group is then read-only. */
+  archivedAt?: string;
+}
+
+/** One row of a group's expense history (read-only list, B15). */
+export interface GroupExpenseSummary {
+  id: string;
+  description: string;
+  amountPaise: number;
+  expenseDate: string;
+  payerIds: string[];
 }
 
 export interface JoinCode {

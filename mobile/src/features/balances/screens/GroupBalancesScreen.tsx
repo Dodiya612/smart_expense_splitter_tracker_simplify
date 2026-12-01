@@ -41,6 +41,8 @@ import type { PeerStanding, SettlementRecord } from '../types';
 export interface GroupBalancesScreenProps {
   groupId?: string;
   groupName?: string;
+  /** Archived group (B15): balances and settlements only, no Settle up. */
+  readOnly?: boolean;
 }
 
 type Row =
@@ -52,6 +54,7 @@ type Row =
 export function GroupBalancesScreen({
   groupId: propGroupId,
   groupName: propGroupName,
+  readOnly = false,
 }: GroupBalancesScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -340,7 +343,7 @@ export function GroupBalancesScreen({
     >
       <ScreenHeader
         title={group?.name || displayGroupName}
-        subtitle="Balances and settlements"
+        subtitle={readOnly ? 'Archived · read-only' : 'Balances and settlements'}
         fallbackHref={backFallback}
       />
 
@@ -468,7 +471,7 @@ export function GroupBalancesScreen({
         <MemberBalanceCard
           standing={item.standing}
           onSettlePress={setSelectedCounterparty}
-          canSettle={item.standing.status !== 'settled'}
+          canSettle={!readOnly && item.standing.status !== 'settled'}
         />
       </View>
     );
