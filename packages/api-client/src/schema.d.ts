@@ -1261,46 +1261,6 @@ export interface paths {
         patch: operations["mark_read_api_v1_notifications__notification_id__read_patch"];
         trace?: never;
     };
-    "/api/v1/ocr/ocr-draft": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Create a draft receipt from a bill photo
-         * @description Runs OCR on the uploaded image and returns a draft receipt. Nothing is persisted until the draft is confirmed.
-         */
-        post: operations["ocr_draft_api_v1_ocr_ocr_draft_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/ocr/ocr-confirm": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Confirm and persist a draft receipt
-         * @description Takes the draft data (merchant, date, total) and creates a persisted receipt record.
-         */
-        post: operations["ocr_confirm_api_v1_ocr_ocr_confirm_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/v1/notification-preferences": {
         parameters: {
             query?: never;
@@ -1574,11 +1534,6 @@ export interface components {
         AuthResponse: {
             user: components["schemas"]["UserResponse"];
             tokens: components["schemas"]["TokenBundle"];
-        };
-        /** Body_ocr_draft_api_v1_ocr_ocr_draft_post */
-        Body_ocr_draft_api_v1_ocr_ocr_draft_post: {
-            /** File */
-            file: string;
         };
         /** Body_scan_receipt_endpoint_api_v1_receipts_scan_post */
         Body_scan_receipt_endpoint_api_v1_receipts_scan_post: {
@@ -2719,29 +2674,6 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
-        };
-        /**
-         * ReceiptConfirmResponse
-         * @description Response model for the OCR confirm endpoint (T-53, app/api/v1/endpoints/ocr.py).
-         */
-        ReceiptConfirmResponse: {
-            /**
-             * Message
-             * @default Receipt confirmed and saved.
-             */
-            message: string;
-        };
-        /**
-         * ReceiptDraftResponse
-         * @description Response model for the OCR draft endpoint (T-53, app/api/v1/endpoints/ocr.py).
-         */
-        ReceiptDraftResponse: {
-            data: components["schemas"]["ReceiptScanResponseData"];
-            /**
-             * Message
-             * @default Draft receipt created successfully.
-             */
-            message: string;
         };
         /**
          * ReceiptLineItem
@@ -6478,70 +6410,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    ocr_draft_api_v1_ocr_ocr_draft_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "multipart/form-data": components["schemas"]["Body_ocr_draft_api_v1_ocr_ocr_draft_post"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReceiptDraftResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    ocr_confirm_api_v1_ocr_ocr_confirm_post: {
-        parameters: {
-            query: {
-                draft_id: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReceiptConfirmResponse"];
                 };
             };
             /** @description Validation Error */
