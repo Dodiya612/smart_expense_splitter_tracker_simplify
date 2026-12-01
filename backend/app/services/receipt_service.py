@@ -257,19 +257,21 @@ async def purge_unlinked_receipts(
 ) -> int:
     """Purge unlinked receipts older than 24 hours, committing DB deletes before removing external storage blobs."""
     cutoff = datetime.now(UTC) - timedelta(hours=older_than_hours)
-    stmt = select(Receipt).where(
+    # Ask the database whether the image is stored in the row instead of reading
+    # ``image_data``: it is a deferred column, and loading it lazily here raised
+    # MissingGreenlet in the background clean-up task (and would load every image).
+    stmt = select(Receipt, Receipt.image_data.is_(None).label("no_image_in_db")).where(
         Receipt.expense_id.is_(None),
         Receipt.created_at <= cutoff,
     )
-    result = await db.execute(stmt)
-    unlinked_receipts = result.scalars().all()
+    rows = (await db.execute(stmt)).all()
 
     store = storage or get_receipt_storage(db=db)
     purged_count = 0
     external_keys_to_delete: list[str] = []
 
-    for r in unlinked_receipts:
-        if r.storage_key and r.image_data is None:
+    for r, no_image_in_db in rows:
+        if r.storage_key and no_image_in_db:
             external_keys_to_delete.append(r.storage_key)
         await db.delete(r)
         purged_count += 1
