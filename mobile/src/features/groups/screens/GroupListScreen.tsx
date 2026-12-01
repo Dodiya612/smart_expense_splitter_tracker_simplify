@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '@/components/ui/AppText';
 import { Button } from '@/components/ui/Button';
 import { useTheme } from '@/theme';
+import { ArchivedGroupsLink } from '../components/ArchivedGroupsLink';
 import { GroupListItem } from '../components/GroupListItem';
 import { GroupStateView } from '../components/GroupStateView';
 import { useGroups } from '../hooks/useGroups';
@@ -18,9 +19,13 @@ export function GroupListScreen() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const { groups, isLoading, isRefreshing, error, refresh, retry } = useGroups();
+  // Archived groups (B15): only a link at the bottom, shown when there are any.
+  const { groups: archivedGroups } = useGroups({ archived: true });
+  const archivedCount = archivedGroups?.length ?? 0;
 
   const openCreate = () => router.push('/groups/create' as Href);
   const openJoin = () => router.push('/join' as Href);
+  const openArchived = () => router.push('/groups/archived' as Href);
   const openGroup = (group: GroupSummary) =>
     router.push({ pathname: '/groups/[id]', params: { id: group.id } } as Href);
 
@@ -75,6 +80,9 @@ export function GroupListScreen() {
       keyExtractor={(g) => g.id}
       renderItem={({ item }) => <GroupListItem group={item} onPress={openGroup} />}
       ListHeaderComponent={header}
+      ListFooterComponent={
+        archivedCount > 0 ? <ArchivedGroupsLink count={archivedCount} onPress={openArchived} /> : null
+      }
       ListEmptyComponent={
         <GroupStateView
           kind="empty"

@@ -2,7 +2,8 @@
  * Groups API service (T-29 / US-17).
  *
  * Calls the T-28 endpoints (see backend/app/api/v1/endpoints/groups.py):
- * - GET    /api/v1/groups                     list my groups
+ * - GET    /api/v1/groups                     list my groups (?archived=true: archived ones, B15)
+ * - GET    /api/v1/groups/:groupId/expenses   the group's expenses (also for archived groups, B15)
  * - POST   /api/v1/groups                     create (returns a one-time join code)
  * - GET    /api/v1/groups/:groupId            details + active members
  * - POST   /api/v1/groups/join                join with a code
@@ -18,9 +19,11 @@
  */
 
 import { fastApiClient } from '@/services/api/fastApiClient';
+import { mapGroupExpense } from '../utils/archivedGroups';
 import type {
   CreateGroupInput,
   GroupDetail,
+  GroupExpenseSummary,
   GroupMember,
   GroupSummary,
   GroupUpdateInput,
@@ -50,6 +53,7 @@ export function mapGroupSummary(raw: Raw): GroupSummary {
     createdAt: str(raw, 'createdAt', 'created_at'),
     memberCount: typeof count === 'number' ? count : 0,
     currentUserRole: str(raw, 'currentUserRole', 'current_user_role') || 'member',
+    archivedAt: optStr(raw, 'archivedAt', 'archived_at'),
   };
 }
 
@@ -76,6 +80,7 @@ export function mapGroupDetail(raw: Raw): GroupDetail {
     members: members.map(mapGroupMember),
     currentUserRole: optStr(raw, 'currentUserRole', 'current_user_role'),
     joinCode: optStr(raw, 'joinCode', 'join_code'),
+    archivedAt: optStr(raw, 'archivedAt', 'archived_at'),
   };
 }
 
@@ -87,9 +92,16 @@ export function mapJoinCode(raw: Raw): JoinCode {
   };
 }
 
-export async function listGroups(): Promise<GroupSummary[]> {
-  const list = await fastApiClient.get<Raw[]>('/api/v1/groups');
+/** My groups; with archived=true only the archived ones (read-only, B15). */
+export async function listGroups(archived = false): Promise<GroupSummary[]> {
+  const list = await fastApiClient.get<Raw[]>(archived ? '/api/v1/groups?archived=true' : '/api/v1/groups');
   return (Array.isArray(list) ? list : []).map(mapGroupSummary);
+}
+
+/** The group's expenses, newest first (read-only list for archived groups, B15). */
+export async function listGroupExpenses(groupId: string): Promise<GroupExpenseSummary[]> {
+  const list = await fastApiClient.get<Raw[]>(`/api/v1/groups/${encodeURIComponent(groupId)}/expenses`);
+  return (Array.isArray(list) ? list : []).map(mapGroupExpense);
 }
 
 export async function getGroup(groupId: string): Promise<GroupDetail> {
@@ -152,7 +164,7 @@ export async function changeMemberRole(
   return mapGroupDetail(raw);
 }
 
-/** Archive: hidden from everyone's list, history kept (T-59 / US-21). */
+/** Archive: moves to everyone's Archived groups list, read-only, history kept (T-59, B15). */
 export async function archiveGroup(groupId: string): Promise<void> {
   await fastApiClient.post<Raw>(`${groupPath(groupId)}/archive`);
 }

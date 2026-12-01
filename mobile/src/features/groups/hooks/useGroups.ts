@@ -1,5 +1,6 @@
 /**
- * Loads the current user's groups (T-29 / US-17).
+ * Loads the current user's groups (T-29 / US-17), or with { archived: true } only the
+ * archived ones (B15).
  * Reloads whenever the Groups tab comes back into focus, so a group that was
  * just created or joined shows up without a manual refresh.
  */
@@ -23,7 +24,7 @@ export function toApiError(err: unknown, code: string, message: string): ApiErro
   return err instanceof ApiError ? err : new ApiError(code, message, true);
 }
 
-export function useGroups(): UseGroupsReturn {
+export function useGroups({ archived = false }: { archived?: boolean } = {}): UseGroupsReturn {
   const [groups, setGroups] = useState<GroupSummary[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -36,7 +37,7 @@ export function useGroups(): UseGroupsReturn {
     if (mode === 'refresh') setIsRefreshing(true);
     setError(null);
     try {
-      const data = await listGroups();
+      const data = await listGroups(archived);
       hasLoadedRef.current = true;
       if (activeRef.current) setGroups(data);
     } catch (err) {
@@ -49,7 +50,7 @@ export function useGroups(): UseGroupsReturn {
         setIsRefreshing(false);
       }
     }
-  }, []);
+  }, [archived]);
 
   useFocusEffect(
     useCallback(() => {
