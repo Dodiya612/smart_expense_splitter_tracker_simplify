@@ -1364,11 +1364,25 @@
           "Groups"
         ],
         "summary": "List current user's groups",
-        "description": "List all active groups that the authenticated user is a member of.",
+        "description": "List the groups the authenticated user is an active member of (live, or archived with ?archived=true).",
         "operationId": "list_groups_api_v1_groups_get",
         "security": [
           {
             "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "archived",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "true: only the user's archived groups (read-only).",
+              "default": false,
+              "title": "Archived"
+            },
+            "description": "true: only the user's archived groups (read-only)."
           }
         ],
         "responses": {
@@ -1382,6 +1396,16 @@
                     "$ref": "#/components/schemas/GroupListItemResponse"
                   },
                   "title": "Response List Groups Api V1 Groups Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -6855,6 +6879,18 @@
           "currentUserRole": {
             "type": "string",
             "title": "Currentuserrole"
+          },
+          "archivedAt": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Archivedat"
           }
         },
         "type": "object",

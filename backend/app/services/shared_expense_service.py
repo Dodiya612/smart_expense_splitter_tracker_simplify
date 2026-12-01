@@ -24,7 +24,7 @@ from app.schemas.shared_expense import (
     SharedExpenseResponse,
     SharedExpenseUpdateRequest,
 )
-from app.services.group_service import check_group_membership, get_group_or_404
+from app.services.group_service import check_group_membership, get_group_for_read, get_group_or_404
 from app.services import budget_service, idempotency, settlement_service
 from app.services.ledger import allocate, simplify
 from app.services.notifications import notify_group_members
@@ -418,8 +418,7 @@ async def list_shared_expenses(
     cursor: str | None = None,
 ) -> List[SharedExpenseResponse]:
     """List non-deleted shared expenses for a group in reverse chronological order with keyset pagination support (US-35)."""
-    group = await get_group_or_404(db, group_id)
-    check_group_membership(group, current_user, require_admin=False)
+    await get_group_for_read(db, group_id, current_user)  # archived groups are readable (B15)
 
     conditions = [
         Expense.group_id == group_id,
@@ -480,8 +479,7 @@ async def get_shared_expense(
     current_user: User,
 ) -> SharedExpenseResponse:
     """Retrieve details of a single shared expense."""
-    group = await get_group_or_404(db, group_id)
-    check_group_membership(group, current_user, require_admin=False)
+    await get_group_for_read(db, group_id, current_user)  # archived groups are readable (B15)
 
     result = await db.execute(
         select(Expense)
@@ -1105,8 +1103,7 @@ async def get_group_history(
     current_user: User,
 ) -> List[Dict[str, Any]]:
     """Retrieve group transaction and audit history."""
-    group = await get_group_or_404(db, group_id)
-    check_group_membership(group, current_user, require_admin=False)
+    await get_group_for_read(db, group_id, current_user)  # archived groups are readable (B15)
 
     stmt = (
         select(AuditEvent)

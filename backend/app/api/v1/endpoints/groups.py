@@ -87,11 +87,12 @@ async def create_group(
     summary="List current user's groups",
 )
 async def list_groups(
+    archived: bool = Query(False, description="true: only the user's archived groups (read-only)."),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """List all active groups that the authenticated user is a member of."""
-    return await group_service.list_user_groups(db, current_user)
+    """List the groups the authenticated user is an active member of (live, or archived with ?archived=true)."""
+    return await group_service.list_user_groups(db, current_user, archived=archived)
 
 
 @router.post(
