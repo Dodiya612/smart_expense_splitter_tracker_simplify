@@ -244,7 +244,9 @@ async def test_archive_hides_the_group_and_keeps_history(real_store, api):
     listed = await api.get("/api/v1/groups", headers=bearer(blair))
     assert listed.status_code == 200
     assert str(group.id) not in {g["id"] for g in listed.json()}
-    assert (await api.get(f"/api/v1/groups/{group.id}", headers=bearer(blair))).status_code == 404
+    # B15: members can still open an archived group read-only (tests/test_archived_groups_pg.py).
+    opened = await api.get(f"/api/v1/groups/{group.id}", headers=bearer(blair))
+    assert opened.status_code == 200 and opened.json()["archivedAt"] is not None
     assert (await api.post(f"/api/v1/groups/{group.id}/archive", headers=bearer(alex))).status_code == 404
 
     async with real_store["sessions"]() as s:

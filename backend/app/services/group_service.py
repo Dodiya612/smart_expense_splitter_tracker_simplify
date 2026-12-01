@@ -60,22 +60,47 @@ def hash_code(raw_code: str) -> str:
     return hashlib.sha256(normalized.encode("utf-8")).hexdigest()
 
 
-async def get_group_or_404(db: AsyncSession, group_id: uuid.UUID) -> Group:
-    """Load group by ID or raise 404."""
-    result = await db.execute(
-        select(Group)
-        .options(
-            selectinload(Group.members).selectinload(GroupMember.user),
-            selectinload(Group.creator),
-        )
-        .where(Group.id == group_id, Group.archived_at.is_(None))
+async def _select_group(db: AsyncSession, group_id: uuid.UUID, *, include_archived: bool) -> Group:
+    stmt = select(Group).options(
+        selectinload(Group.members).selectinload(GroupMember.user),
+        selectinload(Group.creator),
     )
-    group = result.scalar_one_or_none()
+    if include_archived:
+        stmt = stmt.where(Group.id == group_id)
+    else:
+        stmt = stmt.where(Group.id == group_id, Group.archived_at.is_(None))
+    group = (await db.execute(stmt)).scalar_one_or_none()
     if not group:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail={"code": "GROUP_NOT_FOUND", "message": "Group not found."},
         )
+    return group
+
+
+async def get_group_or_404(db: AsyncSession, group_id: uuid.UUID) -> Group:
+    """Load a live (not archived) group by ID or raise 404. Every write path uses this."""
+    return await _select_group(db, group_id, include_archived=False)
+
+
+async def get_group_including_archived(db: AsyncSession, group_id: uuid.UUID) -> Group:
+    """Load a group by ID even when archived, or raise 404. Read-only GET paths only (B15);
+    the caller must still authorize through GroupPolicy."""
+    return await _select_group(db, group_id, include_archived=True)
+
+
+async def get_group_for_read(db: AsyncSession, group_id: uuid.UUID, current_user: User) -> Group:
+    """Read-only access for members, archived groups included (US-21, B15).
+
+    Use ONLY in GET endpoints. A live group keeps its existing member check; for an
+    archived group, strangers get the same 404 as a missing group (no existence leak).
+    """
+    group = await get_group_including_archived(db, group_id)
+    if group.archived_at is None:
+        check_group_membership(group, current_user, require_admin=False)
+    else:
+        active = {m.user_id for m in group.members if m.status == GroupMemberStatus.ACTIVE.value}
+        GroupPolicy.authorize_member_or_404(current_user, group.id, active)
     return group
 
 
@@ -252,17 +277,24 @@ async def create_group(
 async def list_user_groups(
     db: AsyncSession,
     current_user: User,
+    archived: bool = False,
 ) -> List[GroupListItemResponse]:
-    """List groups that the user is an active member of."""
+    """List groups that the user is an active member of.
+
+    archived=False: live groups, newest first. archived=True: archived groups only,
+    most recently archived first (read-only, B15).
+    """
+    archive_filter = Group.archived_at.is_not(None) if archived else Group.archived_at.is_(None)
+    order = Group.archived_at.desc() if archived else Group.created_at.desc()
     result = await db.execute(
         select(Group, GroupMember.role)
         .join(GroupMember, Group.id == GroupMember.group_id)
         .where(
             GroupMember.user_id == current_user.id,
             GroupMember.status == GroupMemberStatus.ACTIVE.value,
-            Group.archived_at.is_(None),
+            archive_filter,
         )
-        .order_by(Group.created_at.desc())
+        .order_by(order)
     )
     rows = result.all()
 
@@ -288,6 +320,7 @@ async def list_user_groups(
                 created_at=grp.created_at,
                 member_count=member_count,
                 current_user_role=role,
+                archived_at=grp.archived_at,
             )
         )
     return items
@@ -298,9 +331,8 @@ async def get_group_details(
     group_id: uuid.UUID,
     current_user: User,
 ) -> GroupResponse:
-    """Fetch group details; enforces member/admin authorization."""
-    group = await get_group_or_404(db, group_id)
-    check_group_membership(group, current_user, require_admin=False)
+    """Fetch group details for a member; archived groups are readable too (B15)."""
+    group = await get_group_for_read(db, group_id, current_user)
     return format_group_response(group, current_user.id)
 
 

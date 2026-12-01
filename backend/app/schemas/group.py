@@ -88,6 +88,7 @@ class GroupListItemResponse(BaseSchema):
     created_at: datetime
     member_count: int
     current_user_role: str
+    archived_at: Optional[datetime] = None
 
 
 class JoinGroupRequest(BaseSchema):

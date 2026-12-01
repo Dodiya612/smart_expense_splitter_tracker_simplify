@@ -43,7 +43,7 @@ from app.schemas.settlement import (
     SimplifiedRepaymentsResponse,
     TransferItem,
 )
-from app.services.group_service import get_group_or_404
+from app.services.group_service import get_group_including_archived, get_group_or_404
 from app.services.notifications import notify_users
 from app.services.ledger import net_positions, simplify
 
@@ -78,9 +78,14 @@ async def load_group_for_member(
     db: AsyncSession,
     group_id: uuid.UUID,
     current_user: User,
+    *,
+    include_archived: bool = False,
 ) -> tuple[Group, GroupMember]:
-    """Load the group through the policy module. Missing group or stranger -> 404."""
-    group = await get_group_or_404(db, group_id)
+    """Load the group through the policy module. Missing group or stranger -> 404.
+
+    include_archived=True is for read-only GET endpoints only (B15); writes keep the default.
+    """
+    group = await (get_group_including_archived(db, group_id) if include_archived else get_group_or_404(db, group_id))
     active = _active_members(group)
     GroupPolicy.authorize_member_or_404(current_user, group.id, set(active.keys()))
     return group, active[current_user.id]
@@ -155,7 +160,7 @@ async def get_group_balances(
     current_user: User,
 ) -> GroupBalancesResponse:
     """Net positions (incl. settlements), member summaries and simplified transfers."""
-    group, _ = await load_group_for_member(db, group_id, current_user)
+    group, _ = await load_group_for_member(db, group_id, current_user, include_archived=True)
     balances = await compute_net_positions(db, group_id)
 
     # Every active member is listed, even with a zero balance. Former members
@@ -212,7 +217,7 @@ async def get_simplified_repayments(
     current_user: User,
 ) -> SimplifiedRepaymentsResponse:
     """Greedy 'who pays whom' suggestions from ledger.simplify()."""
-    await load_group_for_member(db, group_id, current_user)
+    await load_group_for_member(db, group_id, current_user, include_archived=True)
     balances = await compute_net_positions(db, group_id)
     transfers = _transfers(balances)
     return SimplifiedRepaymentsResponse(
@@ -536,7 +541,7 @@ async def list_settlements(
     current_user: User,
 ) -> list[SettlementResponse]:
     """All settlements of the group, newest first."""
-    await load_group_for_member(db, group_id, current_user)
+    await load_group_for_member(db, group_id, current_user, include_archived=True)
     result = await db.execute(
         select(Settlement)
         .where(Settlement.group_id == group_id)

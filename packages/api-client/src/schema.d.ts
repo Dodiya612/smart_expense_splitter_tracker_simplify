@@ -373,7 +373,7 @@ export interface paths {
         };
         /**
          * List current user's groups
-         * @description List all active groups that the authenticated user is a member of.
+         * @description List the groups the authenticated user is an active member of (live, or archived with ?archived=true).
          */
         get: operations["list_groups_api_v1_groups_get"];
         put?: never;
@@ -2349,6 +2349,8 @@ export interface components {
             memberCount: number;
             /** Currentuserrole */
             currentUserRole: string;
+            /** Archivedat */
+            archivedAt?: string | null;
         };
         /** GroupMemberResponse */
         GroupMemberResponse: {
@@ -4385,7 +4387,10 @@ export interface operations {
     };
     list_groups_api_v1_groups_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description true: only the user's archived groups (read-only). */
+                archived?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4399,6 +4404,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GroupListItemResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
