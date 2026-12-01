@@ -1,23 +1,22 @@
-/**
- * Remembers an invite link opened while logged out (T-29 / US-17), so that
- * after login or signup the user lands on the join screen instead of Home.
- *
- * In-memory only: the code is short-lived and not a secret worth persisting.
- */
-
 import { joinPath, normalizeJoinCode } from './joinCode';
 
-let pendingCode: string | null = null;
+// The page a signed-out visitor opened (an invite link or any signed-in screen).
+// Login and signup send them back here once, instead of to Home.
+let pendingPath: string | null = null;
 
 export function setPendingJoinCode(code: string): void {
   const normalized = normalizeJoinCode(code);
-  pendingCode = normalized.length > 0 ? normalized : null;
+  pendingPath = normalized.length > 0 ? joinPath(normalized) : null;
 }
 
-/** Returns the join route for a remembered code and forgets it, or null. */
+/** Remembers an in-app path ("/groups/abc?x=1"); anything else is ignored. */
+export function setPendingReturnPath(path: string): void {
+  if (path.startsWith('/') && !path.startsWith('//') && !path.includes('\\')) pendingPath = path;
+}
+
+/** Returns the remembered path (join route or return path) and forgets it, or null. */
 export function consumePendingJoinPath(): string | null {
-  if (!pendingCode) return null;
-  const path = joinPath(pendingCode);
-  pendingCode = null;
+  const path = pendingPath;
+  pendingPath = null;
   return path;
 }
