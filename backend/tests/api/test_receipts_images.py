@@ -117,6 +117,9 @@ class FakeResult:
     def scalars(self) -> FakeScalars:
         return FakeScalars(self._items)
 
+    def all(self) -> list[Any]:
+        return list(self._items)
+
 
 class ReceiptApiFakeDB:
     def __init__(self) -> None:
@@ -265,6 +268,9 @@ class ReceiptApiFakeSession:
                     for r in self.db.receipts.values()
                     if r.expense_id is None and r.created_at <= cutoff
                 ]
+                if "no_image_in_db" in sql_str:
+                    # purge_unlinked_receipts asks the database whether each image is in the row.
+                    return FakeResult([(r, r.image_data is None) for r in matched])
                 return FakeResult(matched)
 
             return FakeResult(list(self.db.receipts.values()))
