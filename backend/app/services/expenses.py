@@ -177,6 +177,9 @@ async def create_expense(
     db.add(expense)
 
     if data.receipt_id:
+        # Sessions use autoflush=False: send the new row inside this open transaction so
+        # link_receipt_to_expense can load it. Nothing is committed until db.commit() below.
+        await db.flush()
         await link_receipt_to_expense(db, data.receipt_id, expense.id, user_id)
 
     if idempotency_key and request_hash:
