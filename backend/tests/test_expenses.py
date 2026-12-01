@@ -97,6 +97,11 @@ class FakeAsyncSession:
     async def rollback(self):
         self.pending.clear()
 
+    async def flush(self):
+        # execute() below already makes pending rows visible; the real flush is
+        # covered on PostgreSQL in tests/test_scan_save_pg.py.
+        pass
+
     async def refresh(self, obj):
         pass
 
