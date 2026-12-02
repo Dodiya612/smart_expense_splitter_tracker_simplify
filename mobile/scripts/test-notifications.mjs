@@ -101,6 +101,11 @@ test('T-36: tapping opens the right existing screen', () => {
   assert.deepStrictEqual(notificationTarget({ ...base, kind: 'member_removed' }), { pathname: '/(tabs)/groups' });
   assert.deepStrictEqual(notificationTarget({ ...base, kind: 'invitation_received' }), { pathname: '/(tabs)/groups' });
   assert.strictEqual(notificationTarget({ ...base, groupId: null }), null);
+  // A deleted group has no page either, and budget notices have no group at all.
+  assert.deepStrictEqual(notificationTarget({ ...base, kind: 'group_deleted' }), { pathname: '/(tabs)/groups' });
+  for (const kind of ['budget_warning', 'budget_exceeded']) {
+    assert.deepStrictEqual(notificationTarget({ ...base, kind, groupId: null }), { pathname: '/budgets' });
+  }
 });
 
 test('T-36: every notification type has a settings label', () => {
@@ -109,6 +114,35 @@ test('T-36: every notification type has a settings label', () => {
     assert.notStrictEqual(label, kind, `${kind} has no label`);
     assert.ok(hint.length > 0);
   }
+});
+
+test('every type the server can send is known to the app (T-48 and T-59 included)', () => {
+  // Same list, same order, as NOTIFICATION_KINDS in backend/app/models/notification.py.
+  assert.deepStrictEqual([...NOTIFICATION_KINDS], [
+    'group_expense_created',
+    'group_expense_updated',
+    'group_expense_deleted',
+    'settlement_recorded',
+    'member_joined',
+    'invitation_received',
+    'invitation_accepted',
+    'invitation_declined',
+    'member_removed',
+    'member_left',
+    'password_changed',
+    'recurring_expense_upcoming',
+    'recurring_expense_skipped',
+    'budget_warning',
+    'budget_exceeded',
+    'group_updated',
+    'member_role_changed',
+    'group_archived',
+    'group_deleted',
+  ]);
+  const served = mockNotificationsGet('/api/v1/notification-preferences').preferences.map((p) => p.kind);
+  assert.deepStrictEqual(served, [...NOTIFICATION_KINDS]);
+  const labels = NOTIFICATION_KINDS.map((kind) => preferenceLabel(kind).label);
+  assert.strictEqual(new Set(labels).size, labels.length, 'two types share a label');
 });
 
 test('T-36 mock: list is newest first, paginates and counts unread', () => {

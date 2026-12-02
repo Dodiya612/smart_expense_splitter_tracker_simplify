@@ -19,6 +19,14 @@ const KINDS = [
   'member_removed',
   'member_left',
   'password_changed',
+  'recurring_expense_upcoming',
+  'recurring_expense_skipped',
+  'budget_warning',
+  'budget_exceeded',
+  'group_updated',
+  'member_role_changed',
+  'group_archived',
+  'group_deleted',
 ] as const;
 
 /** Security notices cannot be switched off (backend SECURITY_KINDS). */
