@@ -276,3 +276,14 @@ async def test_a_wording_with_an_invented_number_is_replaced_by_the_template(cli
     data = body["data"]
     assert data["source"] == "template"
     assert data["answer"].startswith("You spent ₹700.00 across 3 expenses last week")
+
+
+@pytest.mark.anyio
+async def test_a_period_named_twice_by_the_model_is_shown_once(client, analytics, quota, monkeypatch):
+    use_llm(monkeypatch, StubLLM(selection=LAST_WEEK, wording="You spent {total} last week ({period})."))
+    status, body = await ask(client, "How much did I spend last week?")
+    assert status == 200
+    data = body["data"]
+    assert data["source"] == "llm"
+    assert data["answer"].startswith("You spent ₹700.00 last week (")
+    assert data["answer"].count("last week") == 1 and "((" not in data["answer"] and "))" not in data["answer"]

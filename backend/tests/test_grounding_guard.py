@@ -7,6 +7,7 @@ import pytest
 
 from app.ai.grounding import (
     AllowedFigures,
+    drop_repeated_periods,
     fill_placeholders,
     find_violations,
     format_count,
@@ -66,6 +67,39 @@ def test_placeholders_are_filled_from_backend_values():
 )
 def test_model_text_that_cannot_be_checked_is_rejected(text):
     assert fill_placeholders(text, VALUES) is None
+
+
+MONTH = "this month (1 Nov 2026 – 30 Nov 2026)"
+LAST = "last month (1 Oct 2026 – 31 Oct 2026)"
+NOVEMBER = "in November 2026 (1 Nov 2026 – 30 Nov 2026)"
+SO_FAR = "this month so far (1 Nov 2026 – 20 Nov 2026)"
+RANGE = "from 1 Nov 2026 to 5 Nov 2026"
+
+
+@pytest.mark.parametrize(
+    ("written", "values", "shown"),
+    [
+        ("You spent ₹5.00 this month ({period}).", {"period": MONTH}, f"You spent ₹5.00 {MONTH}."),
+        ("This month ({period}) you spent ₹5.00.", {"period": MONTH},
+         "This month (1 Nov 2026 – 30 Nov 2026) you spent ₹5.00."),
+        ("You spent ₹5.00 this month {period}.", {"period": MONTH}, f"You spent ₹5.00 {MONTH}."),
+        ("This month, {period}, you spent ₹5.00.", {"period": MONTH},
+         "This month (1 Nov 2026 – 30 Nov 2026), you spent ₹5.00."),
+        ("More this month ({period_a}) than last month ({period_b}).", {"period_a": MONTH, "period_b": LAST},
+         f"More {MONTH} than {LAST}."),
+        ("For November 2026 ({period}) it was ₹5.00.", {"period": NOVEMBER},
+         "For November 2026 (1 Nov 2026 – 30 Nov 2026) it was ₹5.00."),
+        ("You spent ₹5.00 today ({period}).", {"period": "today (2 Dec 2026)"}, "You spent ₹5.00 today (2 Dec 2026)."),
+        ("You spent ₹5.00 this month ({period}).", {"period": SO_FAR}, f"You spent ₹5.00 {SO_FAR}."),
+        ("You spent ₹5.00 this month so far ({period}).", {"period": SO_FAR}, f"You spent ₹5.00 {SO_FAR}."),
+        # Nothing repeated: unchanged.
+        ("You spent ₹5.00 {period}.", {"period": MONTH}, f"You spent ₹5.00 {MONTH}."),
+        ("You spent ₹5.00 {period}.", {"period": RANGE}, f"You spent ₹5.00 {RANGE}."),
+        ("You spent ₹5.00 ({total}).", {"total": "₹5.00"}, "You spent ₹5.00 (₹5.00)."),
+    ],
+)
+def test_a_period_label_written_twice_is_shown_once(written, values, shown):
+    assert drop_repeated_periods(fill_placeholders(written, values), values) == shown
 
 
 # ---- step 2: type-aware backstop ----------------------------------------------------------
