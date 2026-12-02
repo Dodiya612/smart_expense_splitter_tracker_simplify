@@ -37,6 +37,12 @@ function generateUUID(): string {
   });
 }
 
+/**
+ * Saving can take over 15 s on a slow server, mostly for a scanned bill, so it gets longer
+ * than the normal limit. Retrying after a timeout is safe: the same key is sent again.
+ */
+export const CREATE_TIMEOUT_MS = 45_000;
+
 export function newIdempotencyKey(): string {
   return generateUUID();
 }
@@ -235,7 +241,8 @@ export async function createExpense(
     raw = await fastApiClient.post<{ data: BackendExpenseItemCamel }>(
       '/api/v1/expenses',
       buildCreateExpenseBody(payload),
-      { 'Idempotency-Key': payload.idempotencyKey }
+      { 'Idempotency-Key': payload.idempotencyKey },
+      CREATE_TIMEOUT_MS
     );
   } catch (err) {
     if (err instanceof ApiError) {

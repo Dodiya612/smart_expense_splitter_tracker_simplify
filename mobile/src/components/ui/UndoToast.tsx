@@ -10,9 +10,10 @@
  *   onUndo        – called when the user taps "Undo"
  *   onDismissed   – called when the timer expires OR user explicitly dismisses;
  *                   the caller should treat this as "deletion confirmed"
+ *   aboveTabBar   – set on tab screens, so the toast sits above the floating tab bar
  *
  * Design:
- *   • Sits at the bottom of the screen above the safe-area inset.
+ *   • Sits at the bottom of the screen above the safe-area inset (and the tab bar, if any).
  *   • Dark surface (primary colour) with white text so it stands out.
  *   • A thin accent bar shrinks from full-width to zero over `durationMs`.
  *   • Meets WCAG contrast, minimum touch targets, and live-region rules.
@@ -29,12 +30,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from './AppText';
 import { useTheme } from '@/theme';
 
+/** Height of the floating tab bar (54, see AppTabBar) plus a small gap. */
+const TAB_BAR_SPACE = 64;
+
 export interface UndoToastProps {
   visible: boolean;
   message: string;
   durationMs?: number;
   onUndo: () => void;
   onDismissed: () => void;
+  aboveTabBar?: boolean;
 }
 
 export function UndoToast({
@@ -43,6 +48,7 @@ export function UndoToast({
   durationMs = 10_000,
   onUndo,
   onDismissed,
+  aboveTabBar = false,
 }: UndoToastProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -99,7 +105,9 @@ export function UndoToast({
       style={[
         styles.container,
         {
-          bottom: insets.bottom + theme.spacing.lg,
+          bottom: aboveTabBar
+            ? Math.max(insets.bottom, theme.spacing.md) + TAB_BAR_SPACE
+            : insets.bottom + theme.spacing.lg,
           marginHorizontal: theme.spacing.lg,
           backgroundColor: theme.colors.primary,
           borderRadius: theme.radii.md,

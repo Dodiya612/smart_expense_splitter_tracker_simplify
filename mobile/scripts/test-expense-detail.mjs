@@ -107,16 +107,16 @@ test('ExpenseDetailScreen metadata lookup integrity', async (t) => {
   await t.test('resolves known category ids to labels and valid palette indices', () => {
     const food = CATEGORIES.find((c) => c.id === 'food');
     assert.ok(food);
-    assert.strictEqual(food.label, 'Food & Drink');
+    assert.strictEqual(food.label, 'Food & Dining');
     assert.strictEqual(typeof food.paletteIndex, 'number');
 
     const transport = CATEGORIES.find((c) => c.id === 'transport');
     assert.ok(transport);
-    assert.strictEqual(transport.label, 'Transport');
+    assert.strictEqual(transport.label, 'Travel & Transport');
 
     const utilities = CATEGORIES.find((c) => c.id === 'utilities');
     assert.ok(utilities);
-    assert.strictEqual(utilities.label, 'Utilities');
+    assert.strictEqual(utilities.label, 'Bills & Utilities');
   });
 
   await t.test('resolves payment mode labels correctly', () => {

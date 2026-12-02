@@ -45,13 +45,14 @@ export interface Category {
   paletteIndex: number;
 }
 
+// Labels are the server's category names, so every screen shows the same ones.
 export const CATEGORIES: Category[] = [
-  { id: 'food', label: 'Food & Drink', paletteIndex: 0 },
-  { id: 'transport', label: 'Transport', paletteIndex: 1 },
+  { id: 'food', label: 'Food & Dining', paletteIndex: 0 },
+  { id: 'transport', label: 'Travel & Transport', paletteIndex: 1 },
   { id: 'groceries', label: 'Groceries', paletteIndex: 2 },
   { id: 'health', label: 'Health', paletteIndex: 3 },
   { id: 'entertainment', label: 'Entertainment', paletteIndex: 4 },
-  { id: 'utilities', label: 'Utilities', paletteIndex: 5 },
+  { id: 'utilities', label: 'Bills & Utilities', paletteIndex: 5 },
   { id: 'shopping', label: 'Shopping', paletteIndex: 6 },
   { id: 'rent', label: 'Rent & Housing', paletteIndex: 7 },
   { id: 'education', label: 'Education', paletteIndex: 4 },
