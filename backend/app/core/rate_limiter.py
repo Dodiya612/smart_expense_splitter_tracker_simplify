@@ -113,6 +113,18 @@ def get_policy(name: str) -> Policy:
         ),
         "ai_burst_user": (s.RATE_LIMIT_AI_BURST_USER_MAX, s.RATE_LIMIT_AI_WINDOW_SECONDS),
         "ai_feedback_user": (s.RATE_LIMIT_AI_FEEDBACK_USER_MAX, s.RATE_LIMIT_AI_WINDOW_SECONDS),
+        "forgot_password_email": (
+            s.RATE_LIMIT_FORGOT_PASSWORD_EMAIL_MAX,
+            s.RATE_LIMIT_FORGOT_PASSWORD_WINDOW_SECONDS,
+        ),
+        "forgot_password_ip": (
+            s.RATE_LIMIT_FORGOT_PASSWORD_IP_MAX,
+            s.RATE_LIMIT_FORGOT_PASSWORD_WINDOW_SECONDS,
+        ),
+        "reset_password_ip": (
+            s.RATE_LIMIT_RESET_PASSWORD_IP_MAX,
+            s.RATE_LIMIT_RESET_PASSWORD_WINDOW_SECONDS,
+        ),
     }
     limit, window = table[name]
     return Policy(scope=name, limit=limit, window_seconds=window)

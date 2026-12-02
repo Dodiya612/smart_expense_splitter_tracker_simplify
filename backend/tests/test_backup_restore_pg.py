@@ -200,7 +200,8 @@ def test_backup_and_restore_drill_end_to_end(pg, tmp_path):
     assert manifest["alembic_version"] == [head]
     assert {e["name"] for e in manifest["extensions"]} >= {"pg_trgm"}
     assert manifest["sha256"] == bc.sha256_file(dumps[0])
-    assert "password" not in json.dumps(manifest).lower()
+    # No secret in the manifest. Table names are left out: "password_reset_tokens" is a name.
+    assert "password" not in json.dumps({k: v for k, v in manifest.items() if k != "tables"}).lower()
 
     # The encrypted file reveals nothing: no pg_dump header, SQL or table names.
     blob = dumps[0].read_bytes()

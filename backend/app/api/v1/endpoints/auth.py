@@ -1,8 +1,9 @@
+import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from sqlalchemy import func, select, update
 from starlette.concurrency import run_in_threadpool
 from sqlalchemy.exc import IntegrityError
@@ -43,10 +44,12 @@ from app.schemas.auth import (
     AuthResponse,
     ChangePasswordRequest,
     ChangePasswordResponse,
+    ForgotPasswordRequest,
     GoogleSignInRequest,
     LogoutRequest,
     MessageResponse,
     RefreshTokenRequest,
+    ResetPasswordRequest,
     SessionListResponse,
     SessionResponse,
     TokenBundle,
@@ -55,7 +58,9 @@ from app.schemas.auth import (
     UserResponse,
     UserSignupRequest,
 )
-from app.services import notifications, recurring_service
+from app.services import email_service, notifications, password_reset_service, recurring_service
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -754,10 +759,10 @@ def _password_rule_error(code: str, message: str, hints: tuple[str, ...] = ()) -
     return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail=detail)
 
 
-def _validate_new_password(payload: ChangePasswordRequest, user: User) -> None:
-    """New-password rules, checked before any hashing. Messages never contain a password."""
-    new_password = payload.new_password
-    if new_password != payload.confirm_new_password:
+def _check_new_password(new_password: str, confirm_new_password: str, user: User) -> None:
+    """New-password rules (change and reset password), checked before any hashing.
+    Messages never contain a password."""
+    if new_password != confirm_new_password:
         raise _password_rule_error(
             "PASSWORD_MISMATCH", "The new password and its confirmation do not match."
         )
@@ -774,6 +779,23 @@ def _validate_new_password(payload: ChangePasswordRequest, user: User) -> None:
             f"at least {MIN_PASSWORD_SCORE}/4 is required).",
             strength.feedback,
         )
+
+
+def _validate_new_password(payload: ChangePasswordRequest, user: User) -> None:
+    _check_new_password(payload.new_password, payload.confirm_new_password, user)
+
+
+async def _lock_active_refresh_tokens(db: AsyncSession, user_id: uuid.UUID) -> list[RefreshToken]:
+    """Every unrevoked refresh token of the user, locked FOR UPDATE until the commit."""
+    result = await db.execute(
+        select(RefreshToken)
+        .where(
+            RefreshToken.user_id == user_id,
+            RefreshToken.is_revoked.is_(False),
+        )
+        .with_for_update()
+    )
+    return list(result.scalars().all())
 
 
 @router.post(
@@ -847,15 +869,7 @@ async def change_password(
         )
 
     now = datetime.now(timezone.utc)
-    token_result = await db.execute(
-        select(RefreshToken)
-        .where(
-            RefreshToken.user_id == user.id,
-            RefreshToken.is_revoked.is_(False),
-        )
-        .with_for_update()
-    )
-    active_tokens = list(token_result.scalars().all())
+    active_tokens = await _lock_active_refresh_tokens(db, user.id)
     current_tokens = [
         t for t in active_tokens if t.family_id == session_id and t.expires_at > now
     ]
@@ -932,3 +946,109 @@ async def change_password(
         ),
         revoked_sessions=len(other_sessions),
     )
+
+
+# --------------------------------------------------------------------------------------
+# US-04: forgot password / reset password
+# --------------------------------------------------------------------------------------
+
+FORGOT_PASSWORD_MESSAGE = "If an account exists for this email, we've sent a reset link."
+FORGOT_PASSWORD_LIMIT_MESSAGE = "Too many reset requests. Please try again in {n} seconds."
+INVALID_RESET_LINK = {
+    "code": "INVALID_RESET_TOKEN",
+    "message": "This reset link is invalid or has expired.",
+}
+
+
+@router.post(
+    "/forgot-password",
+    response_model=MessageResponse,
+    status_code=status.HTTP_200_OK,
+    responses=RATE_LIMIT_RESPONSES,
+    summary="Email a password reset link (same answer whether or not the account exists)",
+)
+async def forgot_password(
+    request: Request,
+    payload: ForgotPasswordRequest,
+    background_tasks: BackgroundTasks,
+    db: AsyncSession = Depends(get_db),
+) -> MessageResponse:
+    """Always 200 with one generic message, so the answer never reveals whether an account
+    exists. For an active account the older unused links are removed, a new one is stored
+    (as a hash) and the email is sent after the response, so timing does not reveal it
+    either. Google-only accounts get a link too and can set a password with it."""
+    client_ip = get_client_ip(request)
+    checks = [(get_policy("forgot_password_email"), payload.email)]
+    if client_ip is not None:
+        checks.append((get_policy("forgot_password_ip"), client_ip))
+    await reserve(checks, message=FORGOT_PASSWORD_LIMIT_MESSAGE)
+
+    result = await db.execute(select(User).where(User.email == payload.email))
+    user = result.scalar_one_or_none()
+    if user is not None and user.is_active:
+        raw_token = await password_reset_service.create_reset_token(db, user)
+        link = password_reset_service.reset_link(raw_token)
+        if link is None:
+            logger.warning("Password reset email not sent: FRONTEND_URL is not configured.")
+        else:
+            background_tasks.add_task(email_service.send_password_reset_email, user.email, user.name, link)
+    return MessageResponse(message=FORGOT_PASSWORD_MESSAGE)
+
+
+@router.post(
+    "/reset-password",
+    response_model=MessageResponse,
+    status_code=status.HTTP_200_OK,
+    dependencies=[Depends(limit_by_ip("reset_password_ip"))],
+    responses=RATE_LIMIT_RESPONSES,
+    summary="Set a new password with an emailed reset link and sign out every device",
+)
+async def reset_password(payload: ResetPasswordRequest, db: AsyncSession = Depends(get_db)) -> MessageResponse:
+    """In ONE transaction: store the new password, mark the link used, revoke every refresh
+    token and bump ``token_version`` (all access tokens stop working), exactly as a
+    password change signs other devices out. The ``password_changed`` notice is stored only
+    after the commit. A weak password gets the same errors as change-password and leaves the
+    link usable."""
+    reset_token = await password_reset_service.lock_usable_token(db, payload.token)
+    if reset_token is None:
+        await db.rollback()
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=INVALID_RESET_LINK)
+
+    user_result = await db.execute(
+        select(User)
+        .where(User.id == reset_token.user_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    user = user_result.scalar_one_or_none()
+    if user is None or not user.is_active:
+        await db.rollback()
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=INVALID_RESET_LINK)
+
+    try:
+        _check_new_password(payload.new_password, payload.new_password, user)
+    except HTTPException:
+        await db.rollback()
+        raise
+
+    now = datetime.now(timezone.utc)
+    active_tokens = await _lock_active_refresh_tokens(db, user.id)
+    signed_out = {t.family_id for t in active_tokens if t.expires_at > now}
+    for token in active_tokens:
+        token.is_revoked = True
+
+    user.hashed_password = hash_password(payload.new_password)
+    user.token_version = (user.token_version or 0) + 1
+    user.updated_at = now
+    reset_token.used_at = now
+    new_token_version = user.token_version
+    await db.commit()
+
+    await notifications.emit(
+        user.id,
+        "password_changed",
+        ref=f"tv{new_token_version}",
+        dedupe_key=f"password_changed:{uuid.uuid4()}",
+        payload={"revoked_sessions": len(signed_out)},
+    )
+    return MessageResponse(message="Your password has been reset. You can now log in with your new password.")

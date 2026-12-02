@@ -84,6 +84,15 @@ class Settings(BaseSettings):
     # Empty = Google sign-in is switched off (POST /auth/google answers 503).
     GOOGLE_CLIENT_ID: str = ""
 
+    # Forgot password (US-04): reset links are emailed through Brevo's HTTPS API (the
+    # hosting plan blocks outbound SMTP). Empty BREVO_API_KEY or EMAIL_FROM = no email is sent.
+    BREVO_API_KEY: str | None = None
+    EMAIL_FROM: str | None = None
+    EMAIL_FROM_NAME: str = "Coinscious"
+    # Web app address used to build the reset link: <FRONTEND_URL>/reset-password?token=...
+    FRONTEND_URL: str | None = None
+    PASSWORD_RESET_TTL_MINUTES: int = 30
+
     # Login Rate Limiting Configuration
     # Rate limiting (T-39). Counters live in PostgreSQL (rate_limit_buckets), so limits hold
     # across workers and instances. Every limit is "<max> requests per <window> seconds".
@@ -114,6 +123,12 @@ class Settings(BaseSettings):
     RATE_LIMIT_AI_BURST_USER_MAX: int = 20
     RATE_LIMIT_AI_FEEDBACK_USER_MAX: int = 60
     RATE_LIMIT_AI_WINDOW_SECONDS: int = 60
+    # Forgot / reset password (US-04): per email address and per client address.
+    RATE_LIMIT_FORGOT_PASSWORD_EMAIL_MAX: int = 3
+    RATE_LIMIT_FORGOT_PASSWORD_IP_MAX: int = 10
+    RATE_LIMIT_FORGOT_PASSWORD_WINDOW_SECONDS: int = 3600
+    RATE_LIMIT_RESET_PASSWORD_IP_MAX: int = 20
+    RATE_LIMIT_RESET_PASSWORD_WINDOW_SECONDS: int = 900
     # Probability that a counter write also deletes a small batch of expired rows.
     RATE_LIMIT_PURGE_PROBABILITY: float = 0.01
     RATE_LIMIT_PURGE_BATCH: int = 500

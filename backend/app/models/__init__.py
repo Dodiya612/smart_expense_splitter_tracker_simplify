@@ -15,6 +15,7 @@ from app.models.group import (
 )
 from app.models.idempotency import IdempotencyRecord
 from app.models.notification import Notification, NotificationPreference
+from app.models.password_reset import PasswordResetToken
 from app.models.rate_limit import LoginRateLimit, RateLimitBucket
 from app.models.receipt import Receipt
 from app.models.recurring import RecurringOccurrence, RecurringRule
@@ -44,6 +45,7 @@ __all__ = [
     "LoginRateLimit",
     "Notification",
     "NotificationPreference",
+    "PasswordResetToken",
     "RateLimitBucket",
     "Receipt",
     "RecurringOccurrence",

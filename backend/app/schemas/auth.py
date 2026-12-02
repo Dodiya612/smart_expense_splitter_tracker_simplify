@@ -133,6 +133,27 @@ class ChangePasswordRequest(BaseSchema):
     confirm_new_password: str = Field(..., min_length=1, max_length=128)
 
 
+class ForgotPasswordRequest(BaseSchema):
+    """US-04. The answer is the same whether or not an account exists for the address."""
+
+    email: EmailStr
+
+    @field_validator("email", mode="before")
+    @classmethod
+    def normalize_email(cls, v: Any) -> Any:
+        if isinstance(v, str):
+            return v.strip().lower()
+        return v
+
+
+class ResetPasswordRequest(BaseSchema):
+    """US-04. ``token`` comes from the emailed link. ``new_password`` follows exactly the
+    change-password strength rules. Neither value is ever echoed back or logged."""
+
+    token: str = Field(..., min_length=1, max_length=200)
+    new_password: str = Field(..., min_length=1, max_length=128)
+
+
 class ChangePasswordResponse(BaseSchema):
     message: str
     # Fresh tokens for THIS device: the old access token stops working once the password
