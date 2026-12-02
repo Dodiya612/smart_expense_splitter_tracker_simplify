@@ -11,7 +11,9 @@ import {
   type GoogleSignInPayload,
   type LoginCredentials,
   type LogoutPayload,
+  type MessageResponse,
   type RefreshTokenPayload,
+  type ResetPasswordPayload,
   type SignupPayload,
   type TokenBundle,
 } from './types';
@@ -328,6 +330,22 @@ export class FastApiClient implements ApiClient {
       }
       throw err;
     }
+  }
+
+  /** US-04: no token is sent; the answer never says whether the account exists. */
+  async forgotPassword(email: string): Promise<MessageResponse> {
+    return await this.executeRequest<MessageResponse>('/api/v1/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email: email.trim() }),
+    });
+  }
+
+  /** US-04: signed out; the reset link's token proves who the user is. */
+  async resetPassword(payload: ResetPasswordPayload): Promise<MessageResponse> {
+    return await this.executeRequest<MessageResponse>('/api/v1/auth/reset-password', {
+      method: 'POST',
+      body: JSON.stringify({ token: payload.token, newPassword: payload.newPassword }),
+    });
   }
 
   async get<T>(endpoint: string): Promise<T> {

@@ -7,6 +7,8 @@ import {
   ChangePasswordResponse,
   GoogleSignInPayload,
   LoginCredentials,
+  MessageResponse,
+  ResetPasswordPayload,
   SignupPayload,
 } from '@/services/api/types';
 import { mockBalancesGet, mockBalancesPost } from '@/services/mock/mockBalances';
@@ -150,6 +152,21 @@ export class MockApiClient implements ApiClient {
       },
       revokedSessions,
     };
+  }
+
+  /** US-04 in mock mode: the generic answer; no email is sent. */
+  async forgotPassword(_email: string): Promise<MessageResponse> {
+    await sleep(config.mockApiLatencyMs);
+    return { message: "If an account exists for this email, we've sent a reset link." };
+  }
+
+  /** US-04 in mock mode: token "expired" shows the invalid-link state; nothing is saved. */
+  async resetPassword(payload: ResetPasswordPayload): Promise<MessageResponse> {
+    await sleep(config.mockApiLatencyMs);
+    if (payload.token === 'expired') {
+      throw new ApiError('INVALID_RESET_TOKEN', 'This reset link is invalid or has expired.', false);
+    }
+    throw new ApiError('MOCK_MODE', 'Password reset needs the real server. Nothing was changed in mock mode.', false);
   }
 
   async get<T>(endpoint: string): Promise<T> {
