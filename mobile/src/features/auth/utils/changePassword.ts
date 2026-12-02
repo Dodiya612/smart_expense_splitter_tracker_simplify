@@ -35,8 +35,11 @@ export interface PasswordRequirement {
   met: boolean;
 }
 
+/** The new-password fields shared by change password (T-50) and reset password (US-04). */
+export type NewPasswordValues = Pick<ChangePasswordFormValues, 'newPassword' | 'confirmNewPassword'>;
+
 export function passwordRequirements(
-  values: ChangePasswordFormValues,
+  values: NewPasswordValues,
   userInputs: readonly string[] = []
 ): PasswordRequirement[] {
   const { score } = estimatePasswordStrength(values.newPassword, userInputs);
@@ -59,15 +62,13 @@ export function passwordRequirements(
   ];
 }
 
-export function validateChangePassword(
-  values: ChangePasswordFormValues,
-  userInputs: readonly string[] = []
-): ChangePasswordErrors {
-  const errors: ChangePasswordErrors = {};
-
-  if (!values.currentPassword) {
-    errors.currentPassword = 'Enter your current password.';
-  }
+/** New password and confirmation rules (same as the server's), used by change and reset. */
+export function validateNewPassword(
+  values: NewPasswordValues,
+  userInputs: readonly string[] = [],
+  currentPassword = ''
+): AuthFormErrors<NewPasswordValues> {
+  const errors: AuthFormErrors<NewPasswordValues> = {};
 
   if (!values.newPassword) {
     errors.newPassword = 'Enter a new password.';
@@ -79,7 +80,7 @@ export function validateChangePassword(
     const strength = estimatePasswordStrength(values.newPassword, userInputs);
     if (strength.score < MIN_PASSWORD_SCORE) {
       errors.newPassword = `Too weak (${strength.score}/4). ${strength.feedback[0] ?? 'Choose a stronger password.'}`;
-    } else if (values.currentPassword && values.newPassword === values.currentPassword) {
+    } else if (currentPassword && values.newPassword === currentPassword) {
       errors.newPassword = 'Choose a password different from your current one.';
     }
   }
@@ -91,6 +92,17 @@ export function validateChangePassword(
   }
 
   return errors;
+}
+
+export function validateChangePassword(
+  values: ChangePasswordFormValues,
+  userInputs: readonly string[] = []
+): ChangePasswordErrors {
+  const errors: ChangePasswordErrors = {};
+  if (!values.currentPassword) {
+    errors.currentPassword = 'Enter your current password.';
+  }
+  return { ...errors, ...validateNewPassword(values, userInputs, values.currentPassword) };
 }
 
 export function canSubmitChangePassword(

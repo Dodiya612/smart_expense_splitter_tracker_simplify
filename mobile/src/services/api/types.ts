@@ -78,6 +78,17 @@ export interface ChangePasswordResponse {
   revokedSessions: number;
 }
 
+/** Payload for POST /api/v1/auth/reset-password (US-04). Never logged or cached. */
+export interface ResetPasswordPayload {
+  token: string;
+  newPassword: string;
+}
+
+/** Plain `{ message }` answer (forgot and reset password, US-04). */
+export interface MessageResponse {
+  message: string;
+}
+
 /** Standard validation error detail item. */
 export interface ApiErrorDetail {
   loc?: (string | number)[];
@@ -119,6 +130,10 @@ export interface ApiClient {
   me(accessToken?: string | null): Promise<AuthUser>;
   /** T-50: verifies the current password server side, then signs out every other device. */
   changePassword(payload: ChangePasswordPayload): Promise<ChangePasswordResponse>;
+  /** US-04: always the same generic answer, whether or not the account exists. */
+  forgotPassword(email: string): Promise<MessageResponse>;
+  /** US-04: sets a new password with an emailed reset link (signed out). */
+  resetPassword(payload: ResetPasswordPayload): Promise<MessageResponse>;
   get<T>(endpoint: string): Promise<T>;
   post<T>(endpoint: string, body?: unknown, headers?: Record<string, string>): Promise<T>;
   patch<T>(endpoint: string, body?: unknown, headers?: Record<string, string>): Promise<T>;

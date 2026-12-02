@@ -4,7 +4,17 @@
  */
 
 /** Root Stack routes a signed-out visitor may open. (tabs) has its own guard. */
-const OPEN_ROUTES = new Set(['index', '(auth)', '(tabs)', 'join/[code]', 'join/index', '+not-found', '_sitemap']);
+const OPEN_ROUTES = new Set([
+  'index',
+  '(auth)',
+  '(tabs)',
+  'join/[code]',
+  'join/index',
+  'forgot-password',
+  'reset-password',
+  '+not-found',
+  '_sitemap',
+]);
 
 export function needsSignedInUser(routeName: string): boolean {
   return !OPEN_ROUTES.has(routeName);

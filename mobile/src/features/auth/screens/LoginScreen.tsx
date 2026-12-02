@@ -106,6 +106,17 @@ export function LoginScreen() {
             error={fieldErrors.password}
             disabled={isLoading}
           />
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="Forgot password?"
+            accessibilityHint="Opens a page to get a password reset link by email"
+            disabled={isLoading}
+            onPress={() => router.push('/forgot-password' as Href)}
+            style={({ pressed }) => [styles.forgotLink, { minHeight: theme.minTouchTarget }, pressed && styles.pressed]}>
+            <AppText variant="small" color="textPrimary" style={styles.boldText}>
+              Forgot password?
+            </AppText>
+          </Pressable>
           <Button label="Log in" variant="primary" fullWidth loading={isLoading} disabled={isLoading} onPress={handleSubmit} />
           <GoogleSignInSection
             disabled={isLoading}
@@ -133,6 +144,7 @@ const styles = StyleSheet.create({
   contentWrapper: { width: '100%' },
   form: { width: '100%' },
   navLink: { alignItems: 'center', justifyContent: 'center', paddingVertical: 8 },
+  forgotLink: { alignSelf: 'flex-end', justifyContent: 'center' },
   boldText: { fontFamily: 'Inter_600SemiBold', fontWeight: '600' },
   pressed: { opacity: 0.7 },
 });
