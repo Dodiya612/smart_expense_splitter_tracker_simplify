@@ -11,6 +11,7 @@ import { useAuth } from '@/features/auth/context/AuthContext';
 import { GroupScreenHeader } from '../components/GroupScreenHeader';
 import { GroupStateView } from '../components/GroupStateView';
 import { useGroupDetail } from '../hooks/useGroupDetail';
+import { isArchivedGroup } from '../utils/archivedGroups';
 import { AddGroupExpenseForm } from './AddGroupExpenseForm';
 
 export interface AddGroupExpenseScreenProps {
@@ -42,6 +43,22 @@ export function AddGroupExpenseScreen({ groupId }: AddGroupExpenseScreenProps) {
           onAction={retry}
           secondaryLabel="Back to groups"
           onSecondary={() => router.replace('/(tabs)/groups' as Href)}
+        />
+      </ScreenContainer>
+    );
+  }
+
+  // Only a direct link gets here: the group screen has no add button once archived (B15).
+  if (isArchivedGroup(group)) {
+    return (
+      <ScreenContainer>
+        <GroupScreenHeader title="Add group expense" subtitle={group.name} />
+        <GroupStateView
+          kind="empty"
+          title="This group is archived"
+          message="You can still see its expenses and balances, but nothing can be added."
+          actionLabel="View group"
+          onAction={() => router.replace({ pathname: '/groups/[id]', params: { id: group.id } } as Href)}
         />
       </ScreenContainer>
     );

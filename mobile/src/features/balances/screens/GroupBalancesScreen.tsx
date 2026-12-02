@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/Button';
 import { WakingUpBanner } from '@/components/ui/WakingUpBanner';
 
 import { useAuth } from '@/features/auth/context/AuthContext';
+import { isArchivedGroup } from '@/features/groups/utils/archivedGroups';
 import { useTheme } from '@/theme';
 import { formatPaise } from '@/utils/money';
 
@@ -54,7 +55,7 @@ type Row =
 export function GroupBalancesScreen({
   groupId: propGroupId,
   groupName: propGroupName,
-  readOnly = false,
+  readOnly: openedReadOnly = false,
 }: GroupBalancesScreenProps) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
@@ -97,6 +98,9 @@ export function GroupBalancesScreen({
     submitSettlement,
     balances,
   } = useGroupBalances({ groupId: activeGroupId });
+
+  // Also read-only when an archived group is opened by a link without ?archived=1.
+  const readOnly = openedReadOnly || isArchivedGroup(group);
 
   // T-62 / US-32: Waking-up detection
   const [isWakingUp, setIsWakingUp] = useState<boolean>(false);
@@ -362,7 +366,9 @@ export function GroupBalancesScreen({
           </AppText>
 
           <AppText variant="caption" color="textSecondary">
-            Add a group expense to see who owes whom.
+            {readOnly
+              ? 'Nobody owes anyone in this group.'
+              : 'Add a group expense to see who owes whom.'}
           </AppText>
         </AppCard>
       ) : (

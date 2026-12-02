@@ -36,8 +36,8 @@ export function GroupLifecycleSection({ group }: GroupLifecycleSectionProps) {
         Archive or delete
       </AppText>
       <AppText variant="small" color="textSecondary">
-        Archiving hides the group for everyone and keeps its history. Only a group with no expenses or
-        settlements can be deleted.
+        Archiving moves the group to Archived groups for everyone and keeps its history. Only a group with no
+        expenses or settlements can be deleted.
       </AppText>
       <Button label="Archive group" variant="outline" fullWidth disabled={working} onPress={life.askArchive} />
       <Button label="Delete group" variant="destructive" fullWidth disabled={working} onPress={life.askDelete} />
@@ -49,7 +49,7 @@ export function GroupLifecycleSection({ group }: GroupLifecycleSectionProps) {
       <ConfirmDialog
         visible={life.step === 'confirmArchive' || (archiving && life.block === null)}
         title={`Archive "${group.name}"?`}
-        message="Nobody will see this group in their list any more. Its expenses and settlements are kept."
+        message="It moves to Archived groups for every member. They can still see its expenses, balances and settlements, but nothing can be added or changed."
         confirmLabel="Archive group"
         onConfirm={archive}
         onCancel={life.cancel}

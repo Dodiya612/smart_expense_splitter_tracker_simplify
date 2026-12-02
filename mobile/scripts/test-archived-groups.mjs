@@ -92,3 +92,18 @@ test('screens and routes are wired for read-only archived groups', () => {
   assert.match(list, /archivedCount > 0 \? <ArchivedGroupsLink/);
   assert.match(read('../src/features/groups/components/ArchivedGroupBanner.tsx'), /archive-outline/, 'icon, not colour alone');
 });
+
+test('archived wording matches what members can still do', () => {
+  const lifecycle = read('../src/features/groups/components/GroupLifecycleSection.tsx');
+  assert.match(lifecycle, /It moves to Archived groups for every member/);
+  assert.doesNotMatch(lifecycle, /Nobody will see this group/);
+  const balances = read('../src/features/balances/screens/GroupBalancesScreen.tsx');
+  assert.match(balances, /readOnly\s*\?\s*'Nobody owes anyone in this group\.'/);
+  assert.match(balances, /const readOnly = openedReadOnly \|\| isArchivedGroup\(group\)/);
+});
+
+test('the add-expense form does not open for an archived group', () => {
+  const add = read('../src/features/groups/screens/AddGroupExpenseScreen.tsx');
+  const archivedCheck = add.indexOf('if (isArchivedGroup(group))');
+  assert.ok(archivedCheck > 0 && archivedCheck < add.indexOf('<AddGroupExpenseForm'));
+});
