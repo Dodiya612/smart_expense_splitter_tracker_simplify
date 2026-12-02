@@ -232,6 +232,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/forgot-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email a password reset link (same answer whether or not the account exists)
+         * @description Always 200 with one generic message, so the answer never reveals whether an account
+         *     exists. For an active account the older unused links are removed, a new one is stored
+         *     (as a hash) and the email is sent after the response, so timing does not reveal it
+         *     either. Google-only accounts get a link too and can set a password with it.
+         */
+        post: operations["forgot_password_api_v1_auth_forgot_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a new password with an emailed reset link and sign out every device
+         * @description In ONE transaction: store the new password, mark the link used, revoke every refresh
+         *     token and bump ``token_version`` (all access tokens stop working), exactly as a
+         *     password change signs other devices out. The ``password_changed`` notice is stored only
+         *     after the commit. A weak password gets the same errors as change-password and leaves the
+         *     link usable.
+         */
+        post: operations["reset_password_api_v1_auth_reset_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/expenses": {
         parameters: {
             query?: never;
@@ -2237,6 +2284,17 @@ export interface components {
             receiptId?: string | null;
         };
         /**
+         * ForgotPasswordRequest
+         * @description US-04. The answer is the same whether or not an account exists for the address.
+         */
+        ForgotPasswordRequest: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+        };
+        /**
          * GoogleSignInRequest
          * @description Body of POST /auth/google (T-75): the ID token from Google Identity Services.
          */
@@ -3036,6 +3094,17 @@ export interface components {
         RefreshTokenRequest: {
             /** Refreshtoken */
             refreshToken: string;
+        };
+        /**
+         * ResetPasswordRequest
+         * @description US-04. ``token`` comes from the emailed link. ``new_password`` follows exactly the
+         *     change-password strength rules. Neither value is ever echoed back or logged.
+         */
+        ResetPasswordRequest: {
+            /** Token */
+            token: string;
+            /** Newpassword */
+            newPassword: string;
         };
         /** SessionListResponse */
         SessionListResponse: {
@@ -4039,6 +4108,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChangePasswordResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limit exceeded (code RATE_LIMIT_EXCEEDED). */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying (positive integer). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Rate limiter unavailable (code RATE_LIMITER_UNAVAILABLE); the request was not processed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    forgot_password_api_v1_auth_forgot_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ForgotPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limit exceeded (code RATE_LIMIT_EXCEEDED). */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying (positive integer). */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+            /** @description Rate limiter unavailable (code RATE_LIMITER_UNAVAILABLE); the request was not processed. */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiErrorResponse"];
+                };
+            };
+        };
+    };
+    reset_password_api_v1_auth_reset_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResetPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageResponse"];
                 };
             };
             /** @description Validation Error */
