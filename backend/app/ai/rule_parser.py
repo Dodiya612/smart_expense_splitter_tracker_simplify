@@ -33,6 +33,36 @@ MONTH_MAP = {
     "dec": 12, "december": 12,
 }
 
+# A bill for prepared food lists dishes such as "Butter Naan" or "Paneer Tikka". The shared
+# keyword rules check Groceries first, so "butter" or "paneer" alone made the whole bill
+# Groceries. These signs of an eatery are checked before those rules (suggest_category).
+_EATERY_NAME_RE = re.compile(
+    r"\b(?:restaurants?|restro|caf[eé]s?|cafeteria|coffee|bistro|diner|eatery|dhaba|bhojnalaya?|canteen|tiffins?|"
+    r"rasoi|kitchen|tandoor|biryani|pizza|pizzeria|burgers?|fast\s*food|bakery|sweets|caterers|"
+    r"swiggy|zomato|dominos?|domino's|mcdonald'?s|kfc|subway|starbucks|barbeque\s*nation)(?!\w)",
+    re.IGNORECASE,
+)
+# Names that contain an eatery word but sell something else.
+_NOT_EATERY_NAME_RE = re.compile(
+    r"\b(?:instamart|super\s*market|supermarket|mart|grocer\w*|grocery|provisions?|kirana|general\s*stores?|"
+    r"cyber|internet|appliances?|cookware|utensils|modular|smart\s*kitchen|interiors?)\b",
+    re.IGNORECASE,
+)
+# Printed only on restaurant and food-delivery bills (99633x is the GST code for food service).
+_EATERY_BILL_RE = re.compile(
+    r"(?<![a-z] )\btable\s*(?:no|number|#|:)[\s.:#-]*[a-z]{0,2}-?\d|\bkot\s*(?:no|#|:|\d)|\bdine[\s-]*in\b|"
+    r"\b(?:waiter|steward)\b|\brestaurant\s*(?:gst|bill)\b|\b99633\d\b",
+    re.IGNORECASE,
+)
+_DISH_RE = re.compile(
+    r"\b(naan|roti|kulcha|paratha|bhature|thali|tikka|masala\s*dosa|dosa|idli|uttapam|vada|biryani|pulao|fried\s*rice|"
+    r"butter\s*masala|butter\s*chicken|kadai|kadhai|kofta|korma|curry|makhani|dal\s*(?:fry|tadka)|raita|lassi|"
+    r"pav\s*bhaji|momos?|noodles|manchurian|burger|pizza|sandwich|omelette|bhurji|kebabs?|shawarma|soup)\b",
+    re.IGNORECASE,
+)
+# "1kg", "500 g": sold by weight to cook at home, so dish words are packet names (ready mixes).
+_PACK_WEIGHT_RE = re.compile(r"\b\d+(?:\.\d+)?\s*(?:kgs?|g|gms?|grams?)\b", re.IGNORECASE)
+
 # Grand total keywords ordered by specificity
 TOTAL_KEYWORDS = [
     r"TOTAL AMOUNT PAYABLE",
@@ -737,8 +767,22 @@ class RuleParser:
     @classmethod
     def suggest_category(cls, merchant: str | None, text: str) -> str:
         """Infer best matching expense category from merchant and receipt text."""
-        combined = f"{merchant or ''} {text}".lower()
+        name = merchant or ""
+        if _EATERY_NAME_RE.search(name) and not _NOT_EATERY_NAME_RE.search(name):
+            return "Food & Dining"
+        if _EATERY_BILL_RE.search(text):
+            return "Food & Dining"
+
+        combined = f"{name} {text}".lower()
         for cat, pattern in RULE_PATTERNS:
             if pattern.search(combined):
+                if cat == "Groceries" and cls._lists_dishes(text):
+                    return "Food & Dining"
                 return cat
         return "Other"
+
+    @staticmethod
+    def _lists_dishes(text: str) -> bool:
+        """At least two different cooked dishes, and nothing sold by weight."""
+        dishes = {re.sub(r"\s+", " ", d.lower()) for d in _DISH_RE.findall(text)}
+        return len(dishes) >= 2 and not _PACK_WEIGHT_RE.search(text)
