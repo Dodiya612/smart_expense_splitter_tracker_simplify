@@ -15,10 +15,14 @@ export interface GroupExpenseHistoryProps {
   currentUserId?: string;
 }
 
-/** Read-only list of an archived group's expenses (B15): no edit or delete actions. */
+/**
+ * The group's expenses, newest first, on every group screen (live and archived). Rows show
+ * the amount, description, who paid and the date; they do not open anything. The list
+ * reloads when the screen comes back into focus.
+ */
 export function GroupExpenseHistory({ groupId, members, currentUserId }: GroupExpenseHistoryProps) {
   const theme = useTheme();
-  const { expenses, isLoading, error, retry } = useGroupExpenses(groupId, true);
+  const { expenses, isLoading, error, retry } = useGroupExpenses(groupId, { reloadOnFocus: true });
 
   let body: React.ReactNode;
   if (isLoading && !expenses) {
@@ -35,7 +39,7 @@ export function GroupExpenseHistory({ groupId, members, currentUserId }: GroupEx
   } else if (!expenses || expenses.length === 0) {
     body = (
       <AppText variant="small" color="textSecondary">
-        No expenses in this group.
+        No expenses in this group yet.
       </AppText>
     );
   } else {
