@@ -10,7 +10,8 @@
  *  - `accept(categoryId)` and `override(categoryId)` both post feedback so the
  *    user-history layer improves.
  *  - Suggestion is cleared whenever the user manually selects a category, or
- *    when the notes/description field is cleared.
+ *    when the notes/description field is cleared. A suggestion still on its way
+ *    is dropped too, so a slow reply never questions a choice already made.
  *
  * Usage:
  *   const { suggestion, isLoading, accept, override, dismiss } =
@@ -18,7 +19,11 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchCategorySuggestion, postSuggestionFeedback } from '../services/suggestionApi';
+import {
+  fetchCategorySuggestion,
+  postSuggestionFeedback,
+  suggestionToShow,
+} from '../services/suggestionApi';
 import type { SuggestionResponse } from '../types';
 
 const DEBOUNCE_MS = 400;
@@ -42,8 +47,9 @@ export interface UseCategorySuggestionReturn {
    */
   accept: () => string | null;
   /**
-   * Call when the user manually picks a category that differs from the suggestion.
-   * Posts feedback (accepted = false) and clears the chip.
+   * Call whenever the user manually picks a category. Clears the chip, stops waiting
+   * for a suggestion that hasn't arrived, and posts feedback (accepted = false) if
+   * the pick differs from the suggestion on screen.
    */
   override: (chosenCategoryId: string) => void;
   /** Dismiss the chip without sending feedback (e.g. user clears the field). */
@@ -63,6 +69,11 @@ export function useCategorySuggestion({
   // B5: the real API can answer out of order; only the newest request may
   // update the chip, so a slow reply for old text never replaces a newer one.
   const requestIdRef = useRef(0);
+  // The category can change while a request is out, so compare with the latest one.
+  const currentCategoryRef = useRef(currentCategoryId);
+  useEffect(() => {
+    currentCategoryRef.current = currentCategoryId;
+  }, [currentCategoryId]);
 
   useEffect(() => {
     // Clear previous debounce
@@ -83,16 +94,8 @@ export function useCategorySuggestion({
         if (requestId !== requestIdRef.current) return;
         lastDescriptionRef.current = description;
 
-        if (result) {
-          // Only show if the suggestion differs from what's already selected.
-          if (result.categoryId !== currentCategoryId) {
-            setSuggestion(result);
-          } else {
-            setSuggestion(null);
-          }
-        } else {
-          setSuggestion(null);
-        }
+        // Only show if the suggestion differs from what's already selected.
+        setSuggestion(suggestionToShow(result, currentCategoryRef.current));
       } catch {
         // Never block the form on a suggestion error (US-26).
         if (requestId === requestIdRef.current) setSuggestion(null);
@@ -104,7 +107,6 @@ export function useCategorySuggestion({
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [description]);
 
   const accept = useCallback((): string | null => {
@@ -127,7 +129,14 @@ export function useCategorySuggestion({
 
   const override = useCallback(
     (chosenCategoryId: string) => {
+      // Stop waiting: the user has decided.
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      requestIdRef.current += 1;
+      setIsLoading(false);
+
       if (!suggestion) return;
+      setSuggestion(null);
+      if (chosenCategoryId === suggestion.categoryId) return;
 
       postSuggestionFeedback({
         description: lastDescriptionRef.current,
@@ -137,8 +146,6 @@ export function useCategorySuggestion({
         confidence: suggestion.confidence,
         source: suggestion.source,
       }).catch(() => {});
-
-      setSuggestion(null);
     },
     [suggestion]
   );

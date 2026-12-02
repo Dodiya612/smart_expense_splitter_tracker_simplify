@@ -10,6 +10,7 @@ import {
   normaliseDescription,
   parseSuggestionResponse,
   postSuggestionFeedback,
+  suggestionToShow,
 } from '../src/features/expenses/services/suggestionApi.ts';
 import { fastApiClient } from '../src/services/api/fastApiClient.ts';
 import { ApiError } from '../src/services/api/types.ts';
@@ -183,6 +184,38 @@ test('a request that never answers times out to null', async () => {
       assert.ok(Date.now() - started < 1000);
     }
   );
+});
+
+test('a reply that takes 10 s still gives a suggestion (the live server is slow)', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await withPost(
+    () => new Promise((resolve) => setTimeout(() => resolve(serverReply()), 10_000)),
+    async () => {
+      const pending = fetchCategorySuggestion('Uber to campus');
+      t.mock.timers.tick(10_000);
+      assert.strictEqual((await pending)?.categoryId, 'transport');
+    }
+  );
+});
+
+test('it stops waiting after 15 s', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await withPost(
+    () => new Promise(() => {}),
+    async () => {
+      const pending = fetchCategorySuggestion('Uber to campus');
+      t.mock.timers.tick(15_000);
+      assert.strictEqual(await pending, null);
+    }
+  );
+});
+
+test('a suggestion equal to the selected category is not shown', () => {
+  const result = { categoryId: 'transport', confidence: 0.9, source: 'classifier' };
+  assert.strictEqual(suggestionToShow(result, 'transport'), null);
+  assert.strictEqual(suggestionToShow(result, 'food'), result);
+  assert.strictEqual(suggestionToShow(result, ''), result);
+  assert.strictEqual(suggestionToShow(null, ''), null);
 });
 
 test('a malformed reply gives null', async () => {
