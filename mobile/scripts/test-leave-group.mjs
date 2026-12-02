@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert';
+import { readFileSync } from 'node:fs';
 import { leaveCheckFor, leaveDialogText, leaveErrorMessage } from '../src/features/groups/utils/leaveGroup.ts';
 
 test('T-35 / US-22: balance decides warning or plain confirm', () => {
@@ -34,4 +35,12 @@ test('T-35: backend errors read plainly', () => {
   assert.match(leaveErrorMessage('CANNOT_REMOVE_OWNER', 'x'), /owner can't leave/);
   assert.match(leaveErrorMessage('GROUP_ACCESS_DENIED', 'x'), /no longer a member/);
   assert.strictEqual(leaveErrorMessage('NETWORK_ERROR', 'No connection'), 'No connection');
+});
+
+test('pop-ups with side margins are not also 100% wide, which cuts them off on the right', () => {
+  for (const file of ['components/ui/ConfirmDialog.tsx', 'features/groups/components/LeaveGroupWarning.tsx']) {
+    const source = readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8');
+    assert.match(source, /marginHorizontal/, file);
+    assert.match(source, /sheet: \{\s*alignSelf: 'stretch'/, file);
+  }
 });

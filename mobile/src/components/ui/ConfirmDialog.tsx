@@ -125,8 +125,9 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     paddingBottom: 16,
   },
+  // Not width: '100%': with the side margins that is wider than the screen.
   sheet: {
-    width: '100%',
+    alignSelf: 'stretch',
   },
   title: {
     textAlign: 'center',
