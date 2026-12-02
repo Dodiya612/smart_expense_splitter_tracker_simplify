@@ -6,6 +6,8 @@ from pydantic import Field, field_validator, model_validator
 
 from app.schemas.common import BaseSchema
 
+MAX_AMOUNT_PAISE = 9_223_372_036_854_775_807  # BIGINT upper bound, as for settlements (F-03)
+
 
 def validate_paise_amount(val: Any) -> int:
     """Validate that the amount is a strictly positive integer number of paise."""
@@ -39,10 +41,12 @@ class ExpenseCreate(BaseSchema):
 
     amount_minor: int | None = Field(
         None,
+        le=MAX_AMOUNT_PAISE,
         description="Amount in whole integer paise (strictly > 0).",
     )
     amount_paise: int | None = Field(
         None,
+        le=MAX_AMOUNT_PAISE,
         description="Alias for amount_minor in whole integer paise.",
     )
     description: str = Field(
@@ -147,10 +151,12 @@ class ExpenseUpdate(BaseSchema):
     )
     amount_minor: int | None = Field(
         None,
+        le=MAX_AMOUNT_PAISE,
         description="Updated amount in whole integer paise (strictly > 0).",
     )
     amount_paise: int | None = Field(
         None,
+        le=MAX_AMOUNT_PAISE,
         description="Alias for updated amount_minor in whole integer paise.",
     )
     description: str | None = Field(
