@@ -243,6 +243,20 @@ class ExpenseUpdate(BaseSchema):
         return values
 
 
+def _owner_share_paise(expense: Any) -> int | None:
+    """The owner's stored share of a group expense; None for a personal expense.
+
+    Reads the value the ledger engine saved, never recalculates it. Only an already
+    loaded ``shares`` collection is used, so this can't trigger a lazy database read.
+    """
+    if getattr(expense, "group_id", None) is None:
+        return None
+    shares = getattr(expense, "__dict__", {}).get("shares")
+    if shares is None:
+        return None
+    return sum(s.amount_paise for s in shares if s.user_id == expense.user_id)
+
+
 class ExpenseResponse(BaseSchema):
     """Schema representing an expense returned to the client."""
 
@@ -251,6 +265,10 @@ class ExpenseResponse(BaseSchema):
     category_id: uuid.UUID
     amount_minor: int
     amount_paise: int
+    your_share_paise: int | None = Field(
+        None,
+        description="Your share of a group expense in whole integer paise. Null for a personal expense.",
+    )
     description: str
     expense_date: date
     occurred_on: date
@@ -276,6 +294,7 @@ class ExpenseResponse(BaseSchema):
                 "category_id": values.category_id,
                 "amount_minor": amount,
                 "amount_paise": amount,
+                "your_share_paise": _owner_share_paise(values),
                 "description": values.description,
                 "expense_date": exp_date,
                 "occurred_on": exp_date,

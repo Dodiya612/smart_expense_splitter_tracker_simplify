@@ -15,6 +15,20 @@ export function formatPaiseToInr(amountPaise: number): string {
 }
 
 /**
+ * What a recent expense shows: your share of a group bill, like the total at the top
+ * of Home, plus the full bill when it's different. A personal expense is all yours.
+ */
+export function recentExpenseAmounts(
+  expense: Pick<Expense, 'amountPaise' | 'yourSharePaise'>
+): { amount: string; shareOf: string | null } {
+  const yours = expense.yourSharePaise ?? expense.amountPaise;
+  return {
+    amount: formatPaiseToInr(yours),
+    shareOf: yours === expense.amountPaise ? null : `Your share of ${formatPaiseToInr(expense.amountPaise)}`,
+  };
+}
+
+/**
  * Returns dynamic month and year string (e.g. "November 2026").
  */
 export function getCurrentMonthLabel(date: Date = new Date()): string {

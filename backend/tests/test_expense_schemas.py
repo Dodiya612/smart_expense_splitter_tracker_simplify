@@ -3,7 +3,10 @@ from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from pydantic import ValidationError
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session, raiseload
 
+from app.models import Category, Expense, ExpensePayment, ExpenseShare, Group, User
 from app.schemas.expense import (
     ExpenseCreate,
     ExpenseResponse,
@@ -171,3 +174,76 @@ def test_expense_response_serialization():
     assert dumped["paymentMode"] == "card"
     assert dumped["merchant"] == "Italian Bistro"
     assert dumped["version"] == 1
+
+
+# ------------------------------------------------------------------------------
+# Your share of a group expense (Home "Recent expenses", US-10 / US-13)
+# ------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def expense_db():
+    """A real in-memory database with only the tables an expense needs."""
+    engine = create_engine("sqlite://")
+    models = (User, Group, Category, Expense, ExpensePayment, ExpenseShare)
+    Expense.metadata.create_all(engine, tables=[m.__table__ for m in models])
+    with Session(engine, expire_on_commit=False) as session:
+        yield session
+    engine.dispose()
+
+
+def save_expense(
+    db: Session, owner: uuid.UUID, amount: int, group: uuid.UUID | None, shares: dict[uuid.UUID, int]
+) -> uuid.UUID:
+    expense = Expense(
+        id=uuid.uuid4(),
+        user_id=owner,
+        group_id=group,
+        category_id=uuid.uuid4(),
+        amount_minor=amount,
+        description="Groceries for the week",
+        expense_date=date(2026, 12, 1),
+    )
+    db.add(expense)
+    for user_id, paise in shares.items():
+        db.add(ExpenseShare(expense_id=expense.id, user_id=user_id, amount_paise=paise, rule="equal"))
+    db.commit()
+    db.expunge_all()
+    return expense.id
+
+
+def load(db: Session, expense_id: uuid.UUID, *options) -> Expense:
+    return db.execute(select(Expense).where(Expense.id == expense_id).options(*options)).scalar_one()
+
+
+def test_group_expense_returns_the_owners_share_and_the_full_amount(expense_db):
+    owner, friend = uuid.uuid4(), uuid.uuid4()
+    expense_id = save_expense(expense_db, owner, 90001, uuid.uuid4(), {owner: 45000, friend: 45001})
+
+    dumped = ExpenseResponse.model_validate(load(expense_db, expense_id)).model_dump(by_alias=True)
+
+    assert dumped["yourSharePaise"] == 45000
+    assert dumped["amountPaise"] == 90001
+    assert dumped["amountMinor"] == 90001
+
+
+def test_owner_who_paid_but_is_not_in_the_split_has_a_zero_share(expense_db):
+    owner, friend = uuid.uuid4(), uuid.uuid4()
+    expense_id = save_expense(expense_db, owner, 5000, uuid.uuid4(), {friend: 5000})
+
+    assert ExpenseResponse.model_validate(load(expense_db, expense_id)).your_share_paise == 0
+
+
+def test_personal_expense_has_no_share(expense_db):
+    expense_id = save_expense(expense_db, uuid.uuid4(), 5000, None, {})
+
+    assert ExpenseResponse.model_validate(load(expense_db, expense_id)).your_share_paise is None
+
+
+def test_shares_that_are_not_loaded_are_never_read_from_the_database(expense_db):
+    owner = uuid.uuid4()
+    expense_id = save_expense(expense_db, owner, 5000, uuid.uuid4(), {owner: 5000})
+
+    expense = load(expense_db, expense_id, raiseload(Expense.shares))
+
+    assert ExpenseResponse.model_validate(expense).your_share_paise is None

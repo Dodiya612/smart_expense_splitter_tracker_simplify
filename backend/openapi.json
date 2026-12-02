@@ -6454,6 +6454,18 @@
             "type": "integer",
             "title": "Amountpaise"
           },
+          "yourSharePaise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yoursharepaise",
+            "description": "Your share of a group expense in whole integer paise. Null for a personal expense."
+          },
           "description": {
             "type": "string",
             "title": "Description"

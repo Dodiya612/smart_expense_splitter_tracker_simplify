@@ -7,7 +7,7 @@ import { AppText } from '@/components/ui/AppText';
 import { useTheme } from '@/theme';
 import { CATEGORIES, PAYMENT_MODE_LABELS } from '@/features/expenses/types';
 import type { Expense } from '@/features/expenses/types';
-import { formatPaiseToInr } from '../utils/dashboardSummary';
+import { recentExpenseAmounts } from '../utils/dashboardSummary';
 
 export interface RecentExpensesCardProps {
   expenses: Expense[];
@@ -94,14 +94,14 @@ export function RecentExpensesCard({ expenses }: RecentExpensesCardProps) {
         {displayExpenses.map((expense, index) => {
           const category = CATEGORIES.find((c) => c.id === expense.categoryId);
           const palette = category ? theme.categoryPalette[category.paletteIndex] : null;
-          const formattedAmount = formatPaiseToInr(expense.amountPaise);
+          const { amount: formattedAmount, shareOf } = recentExpenseAmounts(expense);
           const isLast = index === displayExpenses.length - 1;
 
           return (
             <Pressable
               key={expense.id}
               accessibilityRole="button"
-              accessibilityLabel={`${expense.notes || category?.label || 'Expense'}, ${formattedAmount} on ${expense.date}`}
+              accessibilityLabel={`${expense.notes || category?.label || 'Expense'}, ${formattedAmount}${shareOf ? `, ${shareOf.toLowerCase()},` : ''} on ${expense.date}`}
               accessibilityHint="Opens the expense details"
               onPress={() => handleExpensePress(expense)}
               style={({ pressed }) => [
@@ -171,6 +171,12 @@ export function RecentExpensesCard({ expenses }: RecentExpensesCardProps) {
                     </>
                   )}
                 </View>
+
+                {shareOf && (
+                  <AppText variant="caption" color="textSecondary">
+                    {shareOf}
+                  </AppText>
+                )}
               </View>
 
               {/* Amount */}

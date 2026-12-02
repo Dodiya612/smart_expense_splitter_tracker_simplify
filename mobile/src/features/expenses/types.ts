@@ -89,6 +89,8 @@ export type ExpenseFormErrors = {
 export interface Expense {
   id: string;
   amountPaise: number;
+  /** Your share of a group expense, from the server. Not set for a personal expense. */
+  yourSharePaise?: number;
   categoryId: string;
   date: string;
   paymentMode: PaymentMode;

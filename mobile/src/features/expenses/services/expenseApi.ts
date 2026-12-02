@@ -49,6 +49,7 @@ export interface BackendExpenseItem {
   category_id: string;
   amount_minor: number;
   amount_paise?: number;
+  your_share_paise?: number | null;
   description: string;
   expense_date: string;
   occurred_on?: string;
@@ -69,6 +70,7 @@ export interface BackendExpenseItemCamel {
   categoryId?: string;
   amountMinor?: number;
   amountPaise?: number;
+  yourSharePaise?: number | null;
   description?: string;
   expenseDate?: string;
   occurredOn?: string;
@@ -132,6 +134,7 @@ export function mapBackendExpenseToDomain(
     id: String(item.id),
     amountPaise:
       item.amount_paise ?? item.amountPaise ?? item.amount_minor ?? item.amountMinor ?? 0,
+    yourSharePaise: item.your_share_paise ?? item.yourSharePaise ?? undefined,
     categoryId: fromServerCategoryId(String(item.category_id || item.categoryId || 'other')),
     date: item.expense_date || item.occurred_on || item.expenseDate || item.occurredOn || '',
     paymentMode,

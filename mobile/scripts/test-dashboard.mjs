@@ -9,7 +9,7 @@ import {
   currentDashboardMonth,
   monthLabelFor,
 } from '../src/features/home/utils/dashboardData.ts';
-import { isDashboardEmpty } from '../src/features/home/utils/dashboardSummary.ts';
+import { isDashboardEmpty, recentExpenseAmounts } from '../src/features/home/utils/dashboardSummary.ts';
 
 // Raw responses exactly as backend/openapi.json describes them:
 // AnalyticsSummaryResponse is snake_case; BudgetResponse and ExpenseResponse are camelCase.
@@ -144,6 +144,27 @@ test('recent activity keeps at most the latest five', () => {
   const many = Array.from({ length: 7 }, (_, i) => rawExpense(`e${i}`, 100 * (i + 1), '2026-11-2' + i, `Item ${i}`));
   const d = buildDashboardSummary(NOVEMBER, mapSummary(rawSummary()), [], many.map(mapBackendExpenseToDomain));
   assert.deepStrictEqual(d.recentExpenses.map((e) => e.id), ['e0', 'e1', 'e2', 'e3', 'e4']);
+});
+
+test('a recent group bill shows your share, not the full amount', () => {
+  const bill = mapBackendExpenseToDomain({
+    ...rawExpense('g1', 90001, '2026-12-01', 'Groceries for the week'),
+    yourSharePaise: 45000,
+  });
+  assert.strictEqual(bill.amountPaise, 90001, 'the full amount is kept for the detail and edit screens');
+  assert.deepStrictEqual(recentExpenseAmounts(bill), { amount: '₹450.00', shareOf: 'Your share of ₹900.01' });
+});
+
+test('paying a bill you are not part of shows a zero share', () => {
+  const bill = mapBackendExpenseToDomain({ ...rawExpense('g2', 5000, '2026-12-01', 'Gift'), yourSharePaise: 0 });
+  assert.deepStrictEqual(recentExpenseAmounts(bill), { amount: '₹0.00', shareOf: 'Your share of ₹50.00' });
+});
+
+test('a personal expense, a bill that is all yours, and an older server show one amount', () => {
+  const plain = rawExpense('p1', 50000, '2026-12-01', 'Pizza');
+  for (const raw of [plain, { ...plain, yourSharePaise: null }, { ...plain, yourSharePaise: 50000 }]) {
+    assert.deepStrictEqual(recentExpenseAmounts(mapBackendExpenseToDomain(raw)), { amount: '₹500.00', shareOf: null });
+  }
 });
 
 test('current month runs from the 1st to today in Asia/Kolkata', () => {
