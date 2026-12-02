@@ -7,7 +7,7 @@
 **Department:** Testing  
 **Owner:** Vishwa (`@VishwaPatel07`)  
 **Execution Date:** first review 30 November 2026; re-checked against current main on **2 December 2026** (Asia/Kolkata)  
-**Base commit:** `f14b0cd` (`origin/main`, merge of PR #198). The first review used `c0afa2d`; PRs #183 to #198 merged since then and were re-checked in the code (section 9).  
+**Base commit:** `becf0c7` (`origin/main`, merge of PR #202). The first review used `c0afa2d`; PRs #183 to #202 merged since then and were re-checked in the code (section 9).  
 **Status:** PASS WITH OPEN ITEMS (no criterion failed; criterion 5 still needs a live load re-run; open Medium/Low items listed in section 9)
 
 ---
@@ -46,6 +46,7 @@ Merged after the first review (`c0afa2d`) and checked in the code at `f14b0cd`:
 - **Home share, PR #198.** Expense responses now carry `your_share_paise`: the owner's stored share of a group expense, or `null` for a personal one (`backend/app/schemas/expense.py:246-258, 268-271`). Home's recent expenses show "Your share of ₹…" for group bills (`mobile/src/features/home/utils/dashboardSummary.ts` `recentExpenseAmounts`).
 - **Group expense list on live groups, PR #197.** The group screen lists the group's expenses for live groups too, and refreshes the list on return (`mobile/src/features/groups/hooks/useGroupExpenses.ts`, `components/GroupDetailFooter.tsx`).
 - **Archived groups, PRs #190 and #191.** Archived groups can be listed and opened read-only (details in section 9, B15).
+- **Open, edit and delete group expenses, PR #201 (`8273712`).** Group expense rows open a detail screen; the creator, the payer or a group admin can edit or delete through `PATCH`/`DELETE /api/v1/groups/{id}/expenses/{expense_id}`, the server recalculates the shares, and a version conflict (409) is shown instead of overwriting (`mobile/src/features/groups/screens/GroupExpenseDetailScreen.tsx`, `EditGroupExpenseScreen.tsx`).
 
 ---
 
@@ -94,7 +95,7 @@ Merged after the first review (`c0afa2d`) and checked in the code at `f14b0cd`:
 | **EC 5** | API p95 < 500 ms at 50 virtual users; dashboard < 3 s warm | Load and scale (T-61), dashboard (T-62) | **PASS WITH OPEN ITEMS** | Measured locally earlier (`docs/LOAD_AND_SCALE.md`: p95 18.6 ms); k6 not installed, **live re-run pending (Vishva)**; the k6 script still calls a missing route; see section 7 |
 | **EC 6** | No open high-severity OWASP item | Security review (T-63) | **PASS** | `SECURITY_REVIEW.md` §8: "Open high-severity items: 0"; F-01 fix still present at `f14b0cd` (`backend/app/core/database.py:26-27`, `backend/alembic/env.py:57`); F-08 now fixed (#186) |
 | **EC 7** | All-AI-off drill | AI fallbacks | **PASS** | 30 Nov (`c0afa2d`): live uvicorn drill on a throwaway DB, 6/6 requests 200/201, no 500. 2 Dec (`f14b0cd`): AI gate AI-off checks 5/5; the 2 AI-off tests and the live AI-off test in `test_sprint4_review.py` passed |
-| **EC 8** | Feature freeze declared | Process | **PASS** | Section 11: the freeze takes effect on 4 December 2026, 23:59 IST (Asia/Kolkata) |
+| **EC 8** | Feature freeze declared | Process | **PASS** | Section 11: the freeze takes effect on 3 December 2026, 18:00 IST (Asia/Kolkata) |
 
 ---
 
@@ -292,6 +293,10 @@ Re-checked on 2 December 2026 against the current code at `f14b0cd` (`origin/mai
 | N-1 | Notification names | #195 (`a95e7dc`) | `mobile/src/features/notifications/types.ts` and `utils/parseNotifications.ts` now know `budget_warning`, `budget_exceeded`, `group_updated`, `member_role_changed`, `group_archived`, `group_deleted`, with labels and targets (budget alerts open `/budgets`); test in `mobile/scripts/test-notifications.mjs` | Fixed |
 | E-1 | Category filter in transaction history | #196 (`2150c9a`) | `expenseApi.ts` now sends the server category UUID (the app's short id got a 422); `utils/historyFilters.ts` keeps an undone delete out of a list filtered by another category. Tests in `test-expense-history.mjs` and `test-expenses-api.mjs` | Fixed |
 | H-1 | Home showed the full group bill as the user's spending | #198 (`0ad2e8a`) | `your_share_paise` on expense responses (`backend/app/schemas/expense.py:246-258, 268-271, 297`); Home shows the user's share and "Your share of ₹…" (`dashboardSummary.ts` `recentExpenseAmounts`). Tests: `tests/test_expense_schemas.py`, `mobile/scripts/test-dashboard.mjs` | Fixed |
+| G-2 | No group expense detail or edit screen | #201 (`8273712`) | `mobile/src/app/groups/expense.tsx` and `groups/edit-expense.tsx`; rows in `GroupExpenseHistory.tsx` open the detail screen, which uses only the group expense endpoints | Fixed |
+| U-1 | Pop-ups ran off the right edge of the screen | #199 (`f0f5708`) | `mobile/src/components/ui/ConfirmDialog.tsx` and `LeaveGroupWarning.tsx` use `alignSelf: 'stretch'` instead of `width: '100%'`; test in `mobile/scripts/test-leave-group.mjs` | Fixed |
+| C-1 | Restaurant bills were categorised as Groceries | #200 (`6452590`) | `backend/app/ai/rule_parser.py`: eatery names and restaurant-bill signs (table no., KOT, GST code 99633x) give Food & Dining before the grocery keywords; `backend/tests/test_bill_category.py` | Fixed |
+| E-2 | Expense saving, undo bar and category names (US-07) | #202 (`15ccb5a`) | `mobile/src/features/expenses/utils/saveNewExpense.ts` never creates a second expense when only its repeat fails; save timeout 45 s (`expenseApi.ts`); the undo bar sits above the tab bar (`UndoToast.tsx`); category labels match the server names (`expenses/types.ts`); test in `mobile/scripts/test-expense-submission.mjs` | Fixed |
 | M-1 | Mobile type check failed | — | 2 Dec: `npx tsc --noEmit` exits 0 in a clean checkout after `npm install` (section 10.4). The 30 Nov errors came from the local `node_modules` (3 missing packages) and stale generated route types. The clean checkout has no generated `.expo/types`, so typed routes were not checked | Closed (local environment) |
 
 #### 9.2 Open at freeze
@@ -299,7 +304,6 @@ Re-checked on 2 December 2026 against the current code at `f14b0cd` (`origin/mai
 | Id | Item | Severity | Evidence in current code (`f14b0cd`) | Status | Owner |
 |---|---|---|---|---|---|
 | G-1 | Personal expense endpoints accept group expenses | — (ledger consistency) | `get_expense` filters only by `Expense.id` and `Expense.user_id` (`backend/app/services/expenses.py:243-258`), with no `group_id IS NULL`. `GET`, `PATCH` and `DELETE /api/v1/expenses/{id}` all go through it, so the creator of a group expense can read, edit or delete it there. A `PATCH` of `amount_minor` (`:466-497`) then updates the amount without the shared-expense split rules or `ExpenseShare` rows. Found by code reading; not reproduced over HTTP | Open (new) | Riya / Vishwa |
-| G-2 | No group expense detail or edit screen | — | Rows in `mobile/src/features/groups/components/GroupExpenseHistory.tsx` cannot be tapped, and `mobile/src/app` has no group expense detail or edit route (only `groups/add-expense.tsx`) | Open | — |
 | B14 / F-03 | No maximum expense amount | Medium | `backend/app/schemas/expense.py:10-23` (`validate_paise_amount`) and `shared_expense.py` check only `> 0`; gate H08 still warns about a 10^19 paise draft | Open | Yagnik |
 | T-56 | Weekly summary (and reminders) missing | — | no weekly summary in `backend/app` or `mobile/src`; the T-56 jobs and migration were removed in `359b4cb` | Open | — |
 | F-02 | 403 instead of 404 for strangers on some group routes | Medium | `GROUP_ACCESS_DENIED` at `backend/app/core/authorization.py:366`. Archived groups now give strangers 404 (`get_group_for_read`); live groups still use `check_group_membership` | Open | Riya |
@@ -423,7 +427,7 @@ No failure in either review comes from a Sprint 4 feature. The failures come fro
 
 ## 11. Feature Freeze Declaration
 
-- **Freeze date and time:** **4 December 2026, 23:59 IST (Asia/Kolkata).**
+- **Freeze date and time:** **3 December 2026, 18:00 IST (Asia/Kolkata).**
 - **Status on 2 December 2026:** declared and not yet in effect. The freeze starts at the time above; until then the normal Sprint 4 process applies.
 - **After the freeze, only these changes are allowed:** bug fixes, documentation and tests. Any other change (a new feature, endpoint, screen, migration for a new feature, or a dependency upgrade that changes behaviour) **requires approval from the Product Owner, Jay**, before it is merged; record the approval in the pull request.
 - **Release tag:** suggested `v1.0.0` on the freeze commit. The tag is **not** created by this review; the Product Owner creates it once the freeze commit is merged.
@@ -459,7 +463,7 @@ Assessed on 2 December 2026 against `origin/main` at `f14b0cd`.
 - [ ] **EC 5: API p95 < 500 ms at 50 VUs; dashboard < 3 s warm:** PASS WITH OPEN ITEMS. Measured locally earlier (p95 18.6 ms); **live k6 re-run pending (Vishva)**; the k6 script still calls a missing route (K-1), and the dashboard test does not measure a real server.
 - [x] **EC 6: No open high-severity OWASP item:** PASS (0 open; F-01 still fixed; F-08 now fixed).
 - [x] **EC 7: All-AI-off drill:** PASS (30 Nov live drill 6/6 without a 500; 2 Dec gate AI-off 5/5 and the 3 AI-off review tests passed).
-- [x] **EC 8: Feature freeze declared:** PASS. The freeze takes effect on 4 December 2026, 23:59 IST (Asia/Kolkata); not yet in effect on 2 December.
+- [x] **EC 8: Feature freeze declared:** PASS. The freeze takes effect on 3 December 2026, 18:00 IST (Asia/Kolkata); not yet in effect on 2 December.
 
 **Final Verdict:** **PASS WITH OPEN ITEMS**. Every criterion that could be verified passed at `f14b0cd`, and no high-severity item is open.
 
