@@ -2125,6 +2125,11 @@ export interface components {
             amountMinor: number;
             /** Amountpaise */
             amountPaise: number;
+            /**
+             * Yoursharepaise
+             * @description Your share of a group expense in whole integer paise. Null for a personal expense.
+             */
+            yourSharePaise?: number | null;
             /** Description */
             description: string;
             /**
