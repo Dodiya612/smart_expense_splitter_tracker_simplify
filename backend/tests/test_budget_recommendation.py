@@ -24,6 +24,8 @@ from typing import Any, cast
 import httpx
 import pytest
 from httpx import ASGITransport, AsyncClient, MockTransport, Response
+from hypothesis import given
+from hypothesis import strategies as st
 from pydantic import ValidationError
 
 from app.core.database import get_db
@@ -174,6 +176,36 @@ def test_spike_trimming_two_x_baseline_rule() -> None:
     # Both 1.5M transactions trimmed as > 2x baseline (1.0M)
     assert months[2].spike_paise == 3000000
     assert months[2].net_paise == 2000000
+
+
+@pytest.mark.parametrize(
+    ("month_txs", "expected_spikes"),
+    [
+        ([[1000000], [1000000], [1000000]], [0, 0, 0]),  # one rent payment every month
+        ([[1000000], [1100000], [1200000]], [0, 0, 0]),  # rent that went up
+        ([[40000], [40000], [5000000]], [0, 0, 5000000]),  # a real one-off is still trimmed
+        ([[], [30000], [90000]], [0, 0, 0]),  # only 2 months of spending, one far bigger
+    ],
+)
+def test_regular_single_payments_are_not_trimmed_to_zero(
+    month_txs: list[list[int]], expected_spikes: list[int]
+) -> None:
+    months, baseline = trim_monthly_spikes(list(zip(("2026-08", "2026-09", "2026-10"), month_txs, strict=True)))
+
+    assert [m.spike_paise for m in months] == expected_spikes
+    assert compute_median([m.net_paise for m in months]) == baseline > 0
+
+
+@given(st.lists(st.lists(st.integers(1, 10**9), max_size=6), min_size=3, max_size=3))
+def test_trimming_never_turns_a_typical_month_into_zero(month_txs: list[list[int]]) -> None:
+    months, baseline = trim_monthly_spikes(list(zip(("2026-08", "2026-09", "2026-10"), month_txs, strict=True)))
+
+    has_typical_month = sum(1 for txs in month_txs if txs) >= 2
+    assert (baseline > 0) is has_typical_month
+    assert (compute_median([m.net_paise for m in months]) > 0) is has_typical_month
+    for m in months:
+        assert m.net_paise == m.spent_paise - m.spike_paise
+        assert 0 <= m.net_paise <= m.spent_paise
 
 
 # ==============================================================================
@@ -395,6 +427,47 @@ async def test_recommend_budget_insufficient_history(fake_session: FakeAsyncSess
     assert resp.has_sufficient_history is False
     assert resp.raw_median_paise == 0
     assert "limited spending history" in resp.explanation
+
+
+@pytest.mark.asyncio
+async def test_one_rent_payment_a_month_suggests_the_rent_not_zero(fake_session: FakeAsyncSession) -> None:
+    user = User(id=uuid.uuid4(), email="rent@example.com", created_at=datetime(2025, 1, 1, tzinfo=UTC))
+    fake_session.db.tx_records = [
+        FakeTxRecord(uuid.uuid4(), start, CATEGORY_1, 1000000) for start, _ in get_last_three_completed_months()
+    ]
+
+    req = BudgetRecommendationRequest(category_id=CATEGORY_1, savings_level_percent=10)
+    resp = await recommend_budget(fake_session, user, req)  # type: ignore[arg-type]
+
+    assert resp.has_sufficient_history is True
+    assert resp.raw_median_paise == 1000000
+    assert resp.recommended_limit_paise == 900000
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("months_with_spending", [0, 1])
+async def test_too_little_spending_gives_no_suggestion_and_never_calls_the_ai(
+    fake_session: FakeAsyncSession, monkeypatch: pytest.MonkeyPatch, months_with_spending: int
+) -> None:
+    def no_ai_call() -> GroqClient:
+        raise AssertionError("the AI must not be asked to explain a suggestion that does not exist")
+
+    monkeypatch.setattr(budget_recommendation_service.settings, "AI_ENABLED", True)
+    monkeypatch.setattr(budget_recommendation_service, "get_groq_client", no_ai_call)
+    user = User(id=uuid.uuid4(), email="little@example.com", created_at=datetime(2025, 1, 1, tzinfo=UTC))
+    fake_session.db.tx_records = [
+        FakeTxRecord(uuid.uuid4(), start, CATEGORY_1, 56700)
+        for start, _ in get_last_three_completed_months()[:months_with_spending]
+    ]
+
+    req = BudgetRecommendationRequest(category_id=None, savings_level_percent=10)
+    resp = await recommend_budget(fake_session, user, req)  # type: ignore[arg-type]
+
+    assert resp.recommended_limit_paise == 0
+    assert resp.has_sufficient_history is False
+    assert resp.source == "template_fallback"
+    assert "no suggested" in resp.explanation
+    assert "₹0" not in resp.explanation
 
 
 @pytest.mark.asyncio
