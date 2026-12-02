@@ -71,6 +71,7 @@ export function LeaveGroupWarning(props: LeaveGroupWarningProps) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, justifyContent: 'flex-end' },
-  sheet: { width: '100%' },
+  // Not width: '100%': with the side margins that is wider than the screen.
+  sheet: { alignSelf: 'stretch' },
   titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
 });
