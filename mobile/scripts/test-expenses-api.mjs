@@ -7,6 +7,7 @@ import {
 } from '../src/features/expenses/services/expenseApi.ts';
 import { fastApiClient } from '../src/services/api/fastApiClient.ts';
 import { ApiError } from '../src/services/api/types.ts';
+import { CATEGORIES } from '../src/features/expenses/types.ts';
 
 // ---------------------------------------------------------------------------
 // 1. mapBackendExpenseToDomain Contract & Mapping Tests
@@ -189,7 +190,10 @@ test('fetchExpenses API Service', async (t) => {
     assert.strictEqual(parsedUrl.pathname, '/api/v1/expenses');
     assert.strictEqual(parsedUrl.searchParams.get('limit'), '10');
     assert.strictEqual(parsedUrl.searchParams.get('offset'), '20');
-    assert.strictEqual(parsedUrl.searchParams.get('category_id'), 'groceries');
+    assert.strictEqual(
+      parsedUrl.searchParams.get('category_id'),
+      '00000000-0000-4000-8000-000000000002'
+    );
     assert.strictEqual(parsedUrl.searchParams.get('from'), '2026-10-01');
     assert.strictEqual(parsedUrl.searchParams.get('to'), '2026-10-31');
     assert.strictEqual(parsedUrl.searchParams.get('q'), 'Supermarket');
@@ -197,6 +201,32 @@ test('fetchExpenses API Service', async (t) => {
     assert.strictEqual(result.expenses.length, 0);
     assert.strictEqual(result.total, 20);
     assert.strictEqual(result.hasMore, false);
+  });
+
+  await t.test('every category chip is sent as a UUID, as the server requires', async () => {
+    const sent = [];
+    fastApiClient.executeRequest = async (endpoint) => {
+      sent.push(new URL(`http://localhost${endpoint}`).searchParams.get('category_id'));
+      return { data: [], meta: { total: 0, limit: 20, offset: 0, next_cursor: null } };
+    };
+
+    for (const category of CATEGORIES) await fetchExpenses({ categoryId: category.id });
+    assert.strictEqual(sent.length, CATEGORIES.length);
+    for (const id of sent) assert.match(id, /^00000000-0000-4000-8000-0000000000(0[1-9]|1[0-2])$/);
+    assert.strictEqual(new Set(sent).size, CATEGORIES.length);
+  });
+
+  await t.test('a category UUID is sent unchanged, and no filter sends no category', async () => {
+    const sent = [];
+    fastApiClient.executeRequest = async (endpoint) => {
+      sent.push(new URL(`http://localhost${endpoint}`).searchParams.get('category_id'));
+      return { data: [], meta: { total: 0, limit: 20, offset: 0, next_cursor: null } };
+    };
+
+    const custom = '7d9c1f2e-1111-4222-8333-444455556666';
+    await fetchExpenses({ categoryId: custom });
+    await fetchExpenses();
+    assert.deepStrictEqual(sent, [custom, null]);
   });
 
   await t.test('handles empty response gracefully', async () => {

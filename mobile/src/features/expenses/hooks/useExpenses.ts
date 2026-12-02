@@ -6,6 +6,7 @@
  *   - Pull-to-refresh (isRefreshing, refresh)
  *   - Infinite scroll / offset-based pagination (hasMore, loadMore, isLoadingMore)
  *   - Duplicate request & race condition prevention (inFlightRef, requestIdRef)
+ *   - A filter change replaces the request in flight, so the newest filter always wins
  *   - Id-based deduplication of appended pages
  *   - Error handling & retry mechanism (error, retry)
  *   - No fallback to seed/mock data (real API data only)
@@ -15,6 +16,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError } from '@/services/api/types';
 import { fetchExpenses, type FetchExpensesParams } from '../services/expenseApi';
 import type { Expense } from '../types';
+import { shouldSkipFetch, type FetchKind } from '../utils/historyFilters';
 
 export interface UseExpensesOptions {
   /** Number of items to fetch per page (default: 20). */
@@ -37,6 +39,8 @@ export interface UseExpensesOptions {
 export interface UseExpensesReturn {
   expenses: Expense[];
   isLoading: boolean;
+  /** True once any first-page request has finished, whether it worked or not. */
+  hasLoadedOnce: boolean;
   isRefreshing: boolean;
   isLoadingMore: boolean;
   error: ApiError | null;
@@ -60,6 +64,7 @@ export function useExpenses({
 }: UseExpensesOptions = {}): UseExpensesReturn {
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(autoFetch);
+  const [hasLoadedOnce, setHasLoadedOnce] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -114,17 +119,16 @@ export function useExpenses({
     async ({
       isRefresh = false,
       isNextPage = false,
+      isNewFilter = false,
     }: {
       isRefresh?: boolean;
       isNextPage?: boolean;
+      isNewFilter?: boolean;
     } = {}) => {
-      // Prevent duplicate simultaneous requests
-      if (inFlightRef.current) {
-        return;
-      }
-
-      // If requesting next page, verify there is more data to load via stable ref
-      if (isNextPage && !hasMoreRef.current) {
+      // Prevent duplicate simultaneous requests, and next pages that don't exist.
+      // New filters always go out: requestIdRef makes the older reply be ignored.
+      const kind: FetchKind = isNewFilter ? 'first' : isNextPage ? 'next-page' : 'reload';
+      if (shouldSkipFetch(kind, inFlightRef.current, hasMoreRef.current)) {
         return;
       }
 
@@ -133,6 +137,18 @@ export function useExpenses({
 
       const targetOffset = isRefresh || !isNextPage ? 0 : offsetRef.current;
       const targetLimit = filterParamsRef.current.limit ?? 20;
+
+      if (isNewFilter) {
+        // The old rows don't match the new filters, so don't leave them on screen.
+        offsetRef.current = 0;
+        totalRef.current = 0;
+        hasMoreRef.current = false;
+        setExpenses([]);
+        setTotal(0);
+        setHasMore(false);
+        setIsRefreshing(false);
+        setIsLoadingMore(false);
+      }
 
       if (isRefresh) {
         setIsRefreshing(true);
@@ -200,6 +216,7 @@ export function useExpenses({
         if (isMountedRef.current && currentRequestId === requestIdRef.current) {
           inFlightRef.current = false;
           setIsLoading(false);
+          setHasLoadedOnce(true);
           setIsRefreshing(false);
           setIsLoadingMore(false);
         }
@@ -233,7 +250,7 @@ export function useExpenses({
   useEffect(() => {
     if (autoFetch) {
       void (async () => {
-        await executeFetch({ isRefresh: false, isNextPage: false });
+        await executeFetch({ isNewFilter: true });
       })();
     }
   }, [limit, categoryId, from, to, query, minAmount, maxAmount, paymentMode, autoFetch, executeFetch]);
@@ -241,6 +258,7 @@ export function useExpenses({
   return {
     expenses,
     isLoading,
+    hasLoadedOnce,
     isRefreshing,
     isLoadingMore,
     error,
