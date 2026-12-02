@@ -3,12 +3,14 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
-from typing import Any, Dict, List, Optional
+from typing import Annotated, Any, Dict, List, Optional
 
 from pydantic import Field, field_validator, model_validator
 
 from app.schemas.common import BaseSchema
 from app.schemas.ledger import SplitMode
+
+MAX_AMOUNT_PAISE = 9_223_372_036_854_775_807  # BIGINT upper bound, as for settlements (F-03)
 
 
 def validate_paise_amount(val: Any) -> int:
@@ -57,14 +59,14 @@ class ExpenseShareItem(BaseSchema):
 class SharedExpenseCreateRequest(BaseSchema):
     """Payload for creating a shared expense within a group."""
 
-    amount_minor: Optional[int] = Field(None, description="Amount in integer paise (> 0).")
-    amount_paise: Optional[int] = Field(None, description="Alias for amount_minor.")
+    amount_minor: Optional[int] = Field(None, le=MAX_AMOUNT_PAISE, description="Amount in integer paise (> 0).")
+    amount_paise: Optional[int] = Field(None, le=MAX_AMOUNT_PAISE, description="Alias for amount_minor.")
     description: str = Field(..., min_length=1, max_length=255, description="Brief description of the expense.")
     category_id: uuid.UUID = Field(..., description="UUID of the category.")
     expense_date: Optional[date] = Field(None, description="Date of the expense (YYYY-MM-DD).")
     occurred_on: Optional[date] = Field(None, description="Alias for expense_date.")
     paid_by_user_id: Optional[uuid.UUID] = Field(None, description="Single payer UUID if single payer.")
-    payments: Optional[Dict[str, int]] = Field(
+    payments: Optional[Dict[str, Annotated[int, Field(le=MAX_AMOUNT_PAISE)]]] = Field(
         None,
         description="Map of user UUID to paise paid (for multiple payers or explicit payments).",
     )
@@ -164,14 +166,14 @@ class SharedExpenseUpdateRequest(BaseSchema):
     """Payload for updating an existing shared expense within a group."""
 
     version: Optional[int] = Field(None, description="Current version number for optimistic concurrency.")
-    amount_minor: Optional[int] = Field(None, description="Updated amount in whole integer paise (> 0).")
-    amount_paise: Optional[int] = Field(None, description="Alias for amount_minor.")
+    amount_minor: Optional[int] = Field(None, le=MAX_AMOUNT_PAISE, description="Updated amount in whole integer paise (> 0).")
+    amount_paise: Optional[int] = Field(None, le=MAX_AMOUNT_PAISE, description="Alias for amount_minor.")
     description: Optional[str] = Field(None, min_length=1, max_length=255, description="Updated brief description.")
     category_id: Optional[uuid.UUID] = Field(None, description="Updated UUID of the category.")
     expense_date: Optional[date] = Field(None, description="Updated date of the expense (YYYY-MM-DD).")
     occurred_on: Optional[date] = Field(None, description="Alias for expense_date.")
     paid_by_user_id: Optional[uuid.UUID] = Field(None, description="Single payer UUID if single payer.")
-    payments: Optional[Dict[str, int]] = Field(
+    payments: Optional[Dict[str, Annotated[int, Field(le=MAX_AMOUNT_PAISE)]]] = Field(
         None,
         description="Map of user UUID to paise paid (for multiple payers or explicit payments).",
     )
