@@ -977,3 +977,21 @@ async def test_group_balances_ledger_integration(
     total_transferred = sum(t["amount_paise"] for t in transfers)
     assert total_transferred == 2000
 
+
+
+@pytest.mark.asyncio
+async def test_create_shared_expense_oversized_amount_is_422_not_500(
+    client, sample_group, sample_category, auth_headers_user_a
+):
+    """F-03 / H08: an amount above BIGINT max is rejected by the schema (422), not a 500."""
+    payload = {
+        "amount_paise": 9_223_372_036_854_775_808,
+        "description": "Overflow Expense",
+        "category_id": str(sample_category.id),
+    }
+    response = await client.post(
+        f"/api/v1/groups/{sample_group.id}/expenses",
+        json=payload,
+        headers=auth_headers_user_a,
+    )
+    assert response.status_code == 422

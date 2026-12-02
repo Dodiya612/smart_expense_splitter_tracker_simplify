@@ -434,3 +434,17 @@ async def test_cleanup_disabled_starts_nothing(monkeypatch):
     monkeypatch.setattr(receipt_cleanup, "start_cleanup", must_not_start)
     async with app.router.lifespan_context(app):
         pass
+
+
+def test_ocr_amount_above_bigint_max_is_clamped_and_flagged():
+    """F-03: a misread total can never draft an amount the expense API would reject."""
+    from app.schemas.expense import MAX_AMOUNT_PAISE
+
+    review = build_review(extracted(amount_minor=MAX_AMOUNT_PAISE * 10, items=[]), LineItemsResult(), today=TODAY)
+    assert review.amount_paise == MAX_AMOUNT_PAISE
+    assert "amount" in review.low_confidence_fields
+    assert "LOW_CONFIDENCE" in {w.code for w in review.warnings}
+
+    at_max = build_review(extracted(amount_minor=MAX_AMOUNT_PAISE, items=[]), LineItemsResult(), today=TODAY)
+    assert at_max.amount_paise == MAX_AMOUNT_PAISE
+    assert "amount" not in at_max.low_confidence_fields

@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 
 from app.ai.line_items import ItemsSource, LineItem, LineItemsResult, to_paise
 from app.ai.receipt import ExtractedReceiptData
+from app.schemas.expense import MAX_AMOUNT_PAISE
 
 IST = ZoneInfo("Asia/Kolkata")
 LOW_CONFIDENCE = 0.6
@@ -82,6 +83,10 @@ def build_review(
             low.append(field_name)
 
     amount = extracted.amount_minor if isinstance(extracted.amount_minor, int) and extracted.amount_minor > 0 else None
+    clamped = amount is not None and amount > MAX_AMOUNT_PAISE
+    if clamped:
+        # F-03: OCR must never draft an amount the expense API would reject (BIGINT max).
+        amount = MAX_AMOUNT_PAISE
     bill_date = extracted.expense_date
     merchant = (extracted.merchant or "").strip() or None
     has_text = bool((extracted.raw_text or "").strip()) and extracted.ocr_engine_used not in (None, "none")
@@ -107,7 +112,7 @@ def build_review(
     if amount is None:
         warnings.append(ReviewWarning("TOTAL_NOT_FOUND", "We couldn't find the total. Please enter the amount.", "amount"))
         flag("amount")
-    elif _confidence(extracted, "total") < LOW_CONFIDENCE:
+    elif clamped or _confidence(extracted, "total") < LOW_CONFIDENCE:
         warnings.append(ReviewWarning("LOW_CONFIDENCE", "Check the amount – we're not sure we read it right.", "amount"))
         flag("amount")
 

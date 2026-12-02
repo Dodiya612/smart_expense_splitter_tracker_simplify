@@ -922,3 +922,20 @@ async def test_receipt_id_support(async_client, auth_headers, fake_db, test_user
     )
     assert create_res.status_code == 201
     assert create_res.json()["data"]["receiptId"] == str(rec_id)
+
+
+@pytest.mark.anyio
+async def test_create_expense_oversized_amount_is_422_not_500(async_client, auth_headers):
+    """F-03 / H08: an amount above BIGINT max is a validation error, not a DB overflow."""
+    for field in ("amount_minor", "amount_paise", "amountMinor"):
+        resp = await async_client.post(
+            "/api/v1/expenses",
+            json={
+                field: 9_223_372_036_854_775_808,
+                "description": "Overflow test",
+                "category_id": "00000000-0000-4000-8000-000000000001",
+            },
+            headers=auth_headers,
+        )
+        assert resp.status_code == 422, field
+        assert resp.json()["code"] == "VALIDATION_ERROR"

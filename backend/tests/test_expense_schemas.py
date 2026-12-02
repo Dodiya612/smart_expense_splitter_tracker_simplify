@@ -7,7 +7,9 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, raiseload
 
 from app.models import Category, Expense, ExpensePayment, ExpenseShare, Group, User
+from app.schemas import shared_expense as shared_schemas
 from app.schemas.expense import (
+    MAX_AMOUNT_PAISE,
     ExpenseCreate,
     ExpenseResponse,
     ExpenseUpdate,
@@ -247,3 +249,53 @@ def test_shares_that_are_not_loaded_are_never_read_from_the_database(expense_db)
     expense = load(expense_db, expense_id, raiseload(Expense.shares))
 
     assert ExpenseResponse.model_validate(expense).your_share_paise is None
+
+
+# F-03: amounts are bounded by the BIGINT column they are stored in.
+BIGINT_MAX = 9_223_372_036_854_775_807
+
+
+def test_expense_amount_max_is_bigint_max():
+    assert MAX_AMOUNT_PAISE == BIGINT_MAX
+    assert shared_schemas.MAX_AMOUNT_PAISE == BIGINT_MAX
+
+
+def test_expense_create_and_update_accept_bigint_max():
+    created = ExpenseCreate(amount_minor=BIGINT_MAX, description="Max", category_id=uuid.uuid4())
+    assert created.amount_minor == created.amount_paise == BIGINT_MAX
+    updated = ExpenseUpdate(amount_paise=BIGINT_MAX)
+    assert updated.amount_minor == BIGINT_MAX
+
+
+@pytest.mark.parametrize("field", ["amount_minor", "amount_paise", "amountMinor", "amountPaise"])
+def test_expense_create_and_update_reject_above_bigint_max(field):
+    with pytest.raises(ValidationError):
+        ExpenseCreate.model_validate({field: BIGINT_MAX + 1, "description": "Big", "category_id": str(uuid.uuid4())})
+    with pytest.raises(ValidationError):
+        ExpenseUpdate.model_validate({field: BIGINT_MAX + 1})
+
+
+def test_shared_expense_schemas_bound_amounts():
+    category = str(uuid.uuid4())
+    ok = shared_schemas.SharedExpenseCreateRequest.model_validate(
+        {"amountPaise": BIGINT_MAX, "description": "Max", "categoryId": category}
+    )
+    assert ok.amount_paise == ok.amount_minor == BIGINT_MAX
+
+    for field in ("amount_minor", "amount_paise"):
+        with pytest.raises(ValidationError):
+            shared_schemas.SharedExpenseCreateRequest.model_validate(
+                {field: BIGINT_MAX + 1, "description": "Big", "categoryId": category}
+            )
+        with pytest.raises(ValidationError):
+            shared_schemas.SharedExpenseUpdateRequest.model_validate({field: BIGINT_MAX + 1})
+
+    with pytest.raises(ValidationError):
+        shared_schemas.SharedExpenseCreateRequest.model_validate(
+            {
+                "amountPaise": 100,
+                "description": "Big payer",
+                "categoryId": category,
+                "payments": {str(uuid.uuid4()): BIGINT_MAX + 1},
+            }
+        )

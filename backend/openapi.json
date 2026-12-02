@@ -6196,7 +6196,8 @@
           "amountMinor": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9.223372036854776e+18
               },
               {
                 "type": "null"
@@ -6208,7 +6209,8 @@
           "amountPaise": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9.223372036854776e+18
               },
               {
                 "type": "null"
@@ -6682,7 +6684,8 @@
           "amountMinor": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9.223372036854776e+18
               },
               {
                 "type": "null"
@@ -6694,7 +6697,8 @@
           "amountPaise": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9.223372036854776e+18
               },
               {
                 "type": "null"
@@ -8999,7 +9003,8 @@
           "amountMinor": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9.223372036854776e+18
               },
               {
                 "type": "null"
@@ -9011,7 +9016,8 @@
           "amountPaise": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9.223372036854776e+18
               },
               {
                 "type": "null"
@@ -9076,7 +9082,8 @@
             "anyOf": [
               {
                 "additionalProperties": {
-                  "type": "integer"
+                  "type": "integer",
+                  "maximum": 9.223372036854776e+18
                 },
                 "type": "object"
               },
@@ -9364,7 +9371,8 @@
           "amountMinor": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9.223372036854776e+18
               },
               {
                 "type": "null"
@@ -9376,7 +9384,8 @@
           "amountPaise": {
             "anyOf": [
               {
-                "type": "integer"
+                "type": "integer",
+                "maximum": 9.223372036854776e+18
               },
               {
                 "type": "null"
@@ -9455,7 +9464,8 @@
             "anyOf": [
               {
                 "additionalProperties": {
-                  "type": "integer"
+                  "type": "integer",
+                  "maximum": 9.223372036854776e+18
                 },
                 "type": "object"
               },
