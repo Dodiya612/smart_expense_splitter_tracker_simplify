@@ -3,6 +3,8 @@
  * Aligned with backend/app/schemas/group.py (camelCase on the wire).
  */
 
+import type { SplitMode } from '@/utils/splits';
+
 export const GROUP_TYPES = ['friends', 'flat', 'trip', 'family'] as const;
 export type GroupType = (typeof GROUP_TYPES)[number];
 
@@ -45,13 +47,31 @@ export interface GroupDetail {
   archivedAt?: string;
 }
 
-/** One row of a group's expense history (read-only list, B15). */
+/** One row of a group's expense list. */
 export interface GroupExpenseSummary {
   id: string;
   description: string;
   amountPaise: number;
   expenseDate: string;
   payerIds: string[];
+}
+
+/** One group expense with who paid and every member's share (all money in paise). */
+export interface GroupExpenseDetail {
+  id: string;
+  groupId: string;
+  /** The payer stored on the expense (the server's "owner" of the row). */
+  userId: string;
+  categoryId: string;
+  amountPaise: number;
+  description: string;
+  expenseDate: string;
+  notes: string;
+  splitMode: SplitMode;
+  payments: { userId: string; amountPaise: number }[];
+  /** ruleValue: the stored weight (paise for exact, percent for percentage, parts for parts). */
+  shares: { userId: string; amountPaise: number; ruleValue: number | null }[];
+  version: number;
 }
 
 export interface JoinCode {

@@ -1,13 +1,15 @@
 /**
- * Add group expense form state, live split preview and save (T-31 / US-18, US-19).
+ * Add or edit group expense form state, live split preview and save (T-31 / US-18, US-19).
  * Save is refused unless the split is balanced; one idempotency key per form so
- * a retried save can't create a duplicate.
+ * a retried save can't create a duplicate. With `edit`, the form starts from the saved
+ * expense and saves through PATCH with the loaded version (a newer one answers 409).
  */
 
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { newIdempotencyKey } from '@/features/expenses/services/expenseApi';
 import type { SplitMode } from '@/utils/splits';
-import { createGroupExpense, type SavedGroupExpense } from '../services/groupExpenseApi';
+import { createGroupExpense, saveGroupExpenseChanges } from '../services/groupExpenseApi';
+import { toUpdateBody } from '../utils/groupExpenseDetail';
 import {
   groupExpenseErrorMessage,
   previewFor,
@@ -21,8 +23,21 @@ import { toApiError } from './useGroups';
 
 type TextField = 'amountText' | 'description' | 'notes';
 
-export function useAddGroupExpense(groupId: string, memberIds: string[], currentUserId?: string) {
-  const [values, setValues] = useState<GroupExpenseFormValues>(() => ({
+/** Editing an existing expense: its id, loaded version, own date and the starting values. */
+export interface GroupExpenseEdit {
+  expenseId: string;
+  version: number;
+  expenseDate: string;
+  initialValues: GroupExpenseFormValues;
+}
+
+export function useAddGroupExpense(
+  groupId: string,
+  memberIds: string[],
+  currentUserId?: string,
+  edit?: GroupExpenseEdit
+) {
+  const [values, setValues] = useState<GroupExpenseFormValues>(() => edit?.initialValues ?? ({
     amountText: '',
     description: '',
     categoryId: null,
@@ -66,27 +81,34 @@ export function useAddGroupExpense(groupId: string, memberIds: string[], current
     setSubmitError(null);
   }, []);
 
-  const save = useCallback(async (): Promise<SavedGroupExpense | null> => {
-    if (isSaving) return null;
+  /** Resolves to true once the server has saved the expense. */
+  const save = useCallback(async (): Promise<boolean> => {
+    if (isSaving) return false;
     const errors = validateGroupExpense(values);
     setFieldErrors(errors);
-    if (Object.keys(errors).length > 0) return null;
+    if (Object.keys(errors).length > 0) return false;
     if (!previewFor(values).isBalanced) {
       setSubmitError(previewFor(values).problem ?? 'The split does not add up yet.');
-      return null;
+      return false;
     }
     setIsSaving(true);
     setSubmitError(null);
     try {
-      return await createGroupExpense(groupId, toCreateBody(values, todayInKolkata()), idempotencyKey.current);
+      if (edit) {
+        const body = toUpdateBody(values, edit.expenseDate, edit.version);
+        await saveGroupExpenseChanges(groupId, edit.expenseId, body, edit.version);
+      } else {
+        await createGroupExpense(groupId, toCreateBody(values, todayInKolkata()), idempotencyKey.current);
+      }
+      return true;
     } catch (err) {
       const apiError = toApiError(err, 'GROUP_EXPENSE_FAILED', 'Could not save the expense. Please try again.');
       setSubmitError(groupExpenseErrorMessage(apiError.code, apiError.message));
-      return null;
+      return false;
     } finally {
       setIsSaving(false);
     }
-  }, [groupId, isSaving, values]);
+  }, [edit, groupId, isSaving, values]);
 
   return {
     values,

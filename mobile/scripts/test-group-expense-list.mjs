@@ -23,10 +23,12 @@ test('every group (live and archived) shows its expense list, with Leave group b
   assert.ok(screen.split('\n').length < 150, 'GroupDetailScreen stays under 150 lines');
 });
 
-test('rows never open anything on live or archived groups (no unsafe edit of a group expense)', () => {
-  assert.doesNotMatch(list, /onPress=\{\(\) => (open|router)/);
-  assert.doesNotMatch(list, /expense-detail|add-expense/);
-  assert.match(list, /<AppCard key=\{expense\.id\}>/, 'cards without onPress are not tappable');
+test('live rows open the group expense; archived rows do not; never the personal expense screens', () => {
+  assert.match(list, /onPress=\{onOpen \? \(\) => onOpen\(expense\) : undefined\}/);
+  assert.match(list, /accessibilityHint=\{onOpen \? 'Opens the expense' : undefined\}/);
+  assert.match(footer, /onOpen=\{archived \? undefined : openExpense\}/);
+  assert.match(footer, /router\.push\(groupExpensePath\(group\.id, expense\.id\) as Href\)/);
+  assert.doesNotMatch(list + footer, /expense-detail'|'\/add-expense/);
 });
 
 test('the list reloads on focus with the same pattern as useGroupDetail', () => {
