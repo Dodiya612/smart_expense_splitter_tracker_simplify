@@ -61,7 +61,22 @@ export function useCategorySuggestion({
   currentCategoryId,
 }: UseCategorySuggestionOptions): UseCategorySuggestionReturn {
   const [suggestion, setSuggestion] = useState<SuggestionResponse | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  // Loading from the first render when there is already text to suggest for.
+  const [isLoading, setIsLoading] = useState(() => Boolean(description.trim()));
+
+  // B10: react to a new description while rendering, not with a setState inside the
+  // effect (https://react.dev/learn/you-might-not-need-an-effect). Blank text clears
+  // the chip at once; any other text shows "Suggesting…" until the reply arrives.
+  const [prevDescription, setPrevDescription] = useState(description);
+  if (description !== prevDescription) {
+    setPrevDescription(description);
+    if (description.trim()) {
+      setIsLoading(true);
+    } else {
+      setSuggestion(null);
+      setIsLoading(false);
+    }
+  }
 
   // Keep the last description that produced a suggestion for feedback.
   const lastDescriptionRef = useRef<string>('');
@@ -80,13 +95,9 @@ export function useCategorySuggestion({
     if (debounceRef.current) clearTimeout(debounceRef.current);
     const requestId = ++requestIdRef.current;
 
-    if (!description.trim()) {
-      setSuggestion(null);
-      setIsLoading(false);
-      return;
-    }
-
-    setIsLoading(true);
+    // Blank text: nothing to ask. The bump above drops any reply still on its way;
+    // the chip itself was already cleared during render.
+    if (!description.trim()) return;
 
     debounceRef.current = setTimeout(async () => {
       try {
