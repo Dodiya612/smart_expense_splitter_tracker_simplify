@@ -129,11 +129,9 @@ export function ExpenseFormScreen({
     if (categoryId) handleFieldChange('categoryId', categoryId);
   };
 
-  /** User picked a category manually while a suggestion was visible. */
+  /** User picked a category manually: drop the suggestion, even one still loading. */
   const handleCategorySelect = (categoryId: string) => {
-    if (suggestion && categoryId !== suggestion.categoryId) {
-      overrideSuggestion(categoryId);
-    }
+    overrideSuggestion(categoryId);
     handleFieldChange('categoryId', categoryId);
   };
 

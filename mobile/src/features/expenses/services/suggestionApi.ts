@@ -30,14 +30,26 @@ export type { SuggestionResponse, SuggestionFeedback };
 export const SUGGESTION_ENDPOINT = '/api/v1/ai/category-suggestion';
 export const SUGGESTION_FEEDBACK_ENDPOINT = '/api/v1/ai/category-suggestion/feedback';
 
-/** Give up on a suggestion after this long; the user just picks a category. */
-export const SUGGESTION_TIMEOUT_MS = 5000;
+/**
+ * Give up on a suggestion after this long; the user just picks a category.
+ * The deployed server takes about 10 s to answer, so 5 s never showed a chip.
+ * Waiting costs nothing: the form stays usable and can be saved meanwhile.
+ */
+export const SUGGESTION_TIMEOUT_MS = 15000;
 
 /** The backend rejects descriptions longer than this (CategorySuggestionRequest). */
 export const SUGGESTION_DESCRIPTION_MAX = 500;
 
 const SOURCES: readonly SuggestionSource[] = ['history', 'classifier', 'llm', 'rule_fallback'];
 const KNOWN_FORM_IDS = new Set(CATEGORIES.map((c) => c.id));
+
+/** The suggestion to show: none when it's what the form already has selected. */
+export function suggestionToShow(
+  result: SuggestionResponse | null,
+  currentCategoryId: string
+): SuggestionResponse | null {
+  return result && result.categoryId !== currentCategoryId ? result : null;
+}
 
 /** Trim and cut to the backend's limit; '' means "nothing to send". */
 export function normaliseDescription(description: string): string {
