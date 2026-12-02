@@ -125,6 +125,31 @@ def fill_placeholders(text: str | None, values: dict[str, str]) -> str | None:
     return _PLACEHOLDER.sub(lambda m: values[m.group(1)], text)
 
 
+def drop_repeated_periods(text: str, values: dict[str, str]) -> str:
+    """'this month (this month (1 Nov … – 30 Nov …))' -> 'this month (1 Nov … – 30 Nov …)'.
+
+    A period value already starts with its label, but the model often writes the label
+    itself and then the placeholder. Only that repeated label is removed, never a figure.
+    """
+    for name, value in values.items():
+        if not name.startswith("period"):
+            continue
+        label, bracket, dates = value.partition(" (")
+        # "in November 2026": the model may write its own "for November 2026" before it.
+        # "this month so far": it may write only "this month".
+        core = re.sub(r"^(?:in|from) ", "", label)
+        short = core.removesuffix(" so far")
+        so_far = core[len(short):]
+        whole = re.escape(value)
+        text = re.sub(
+            rf"\b({re.escape(short)})(?:{re.escape(so_far)})?(?:\s*\(\s*{whole}\s*\)|,?\s+{whole})",
+            lambda m, rest=so_far + bracket + dates: m.group(1) + rest,
+            text,
+            flags=re.IGNORECASE,
+        )
+    return text
+
+
 # ---------------------------------------------------------------------------
 # Step 2: type-aware check of the final text
 # ---------------------------------------------------------------------------

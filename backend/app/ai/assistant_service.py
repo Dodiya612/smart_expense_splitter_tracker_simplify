@@ -33,7 +33,7 @@ from pydantic import BaseModel, ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.ai import fallbacks
-from app.ai.grounding import fill_placeholders, find_violations
+from app.ai.grounding import drop_repeated_periods, fill_placeholders, find_violations
 from app.ai.question_parser import parse_question
 from app.ai.quota import AIQuotaService, get_quota_service
 from app.ai.tools import TOOL_INPUT_ERRORS, TOOLS, ToolResult, tool_definitions
@@ -121,7 +121,7 @@ async def word_answer(question: str, result: ToolResult, llm: GroqClient | None)
         text = await llm.write_answer(question, result.tool, result.shared_values())
         filled = fill_placeholders(text, result.values)
         if filled is not None and not find_violations(filled, result.allowed()):
-            return _answer(result, filled, "llm")
+            return _answer(result, drop_repeated_periods(filled, result.values), "llm")
         logger.info("assistant ask: model wording rejected by the grounding guard tool=%s", result.tool)
     return _answer(result, result.template_answer(), "template")
 
