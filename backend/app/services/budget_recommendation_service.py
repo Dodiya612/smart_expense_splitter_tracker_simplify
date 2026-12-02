@@ -9,6 +9,9 @@ Principles:
 - One-off spikes are trimmed: transaction > 50% of that month's category total OR
   > 2× the category's typical monthly baseline.
 - Typical monthly baseline is the median of the 3 raw monthly totals.
+- Regular payments are not one-off: if trimming would make the typical month 0 (e.g. one rent
+  payment every month), the 50% rule is dropped, then the 2× rule if it is still 0.
+- No suggestion (a limit of 0) when fewer than 2 of the 3 months have spending.
 - Recommendation is median of trimmed monthly totals minus user-selected savings (0%, 5%, 10%),
   rounded to the nearest ₹100 (10,000 paise).
 - Groq generates only a one-sentence explanation, guarded against hallucinated numbers.
@@ -130,29 +133,36 @@ def trim_monthly_spikes(
       - amount > 2× the category's typical monthly baseline.
 
     The typical monthly baseline is the median of the 3 raw monthly totals.
+    If that leaves a typical month of 0 although the baseline is not, the trimmed payments
+    were the regular spending (e.g. one rent payment a month), not one-offs. The 50% rule is
+    then dropped, and if the typical month is still 0, so is the 2× rule.
+
     Returns: (list of HistoricalMonthSpend, baseline_paise).
     """
     raw_totals = [sum(txs) for _, txs in months_txs]
     baseline_paise = compute_median(raw_totals)
 
     result_months: list[HistoricalMonthSpend] = []
-    for (m_str, txs), month_total in zip(months_txs, raw_totals, strict=True):
-        spike_paise = 0
-        for tx in txs:
-            is_over_50_percent = (month_total > 0) and (tx * 2 > month_total)
-            is_over_2x_baseline = (baseline_paise > 0) and (tx > 2 * baseline_paise)
-            if is_over_50_percent or is_over_2x_baseline:
-                spike_paise += tx
+    for use_half_rule, use_2x_rule in ((True, True), (False, True), (False, False)):
+        result_months = []
+        for (m_str, txs), month_total in zip(months_txs, raw_totals, strict=True):
+            spike_paise = 0
+            for tx in txs:
+                is_over_50_percent = use_half_rule and (tx * 2 > month_total)
+                is_over_2x_baseline = use_2x_rule and (baseline_paise > 0) and (tx > 2 * baseline_paise)
+                if is_over_50_percent or is_over_2x_baseline:
+                    spike_paise += tx
 
-        net_paise = max(0, month_total - spike_paise)
-        result_months.append(
-            HistoricalMonthSpend(
-                month=m_str,
-                spent_paise=month_total,
-                spike_paise=spike_paise,
-                net_paise=net_paise,
+            result_months.append(
+                HistoricalMonthSpend(
+                    month=m_str,
+                    spent_paise=month_total,
+                    spike_paise=spike_paise,
+                    net_paise=max(0, month_total - spike_paise),
+                )
             )
-        )
+        if baseline_paise == 0 or compute_median([m.net_paise for m in result_months]) > 0:
+            break
 
     return result_months, baseline_paise
 
@@ -193,6 +203,9 @@ def generate_template_explanation(
     rec_rupees = recommended_limit_paise // 100
     median_rupees = raw_median_paise // 100
 
+    if recommended_limit_paise <= 0:
+        return f"There is limited spending history so far, so there is no suggested {target_name} budget yet."
+
     if not has_sufficient_history:
         return f"With limited spending history, your suggested {target_name} budget is ₹{rec_rupees:,}."
 
@@ -228,6 +241,10 @@ async def generate_ai_explanation(
         recommended_limit_paise,
         has_sufficient_history,
     )
+
+    # Nothing to explain, so don't spend the user's AI quota on it.
+    if recommended_limit_paise <= 0:
+        return fallback_text, "template_fallback"
 
     if not settings.AI_ENABLED:
         return fallback_text, "template_fallback"
@@ -414,21 +431,21 @@ async def recommend_budget(
         ]
         months_txs.append((m_str, m_txs))
 
+    # Trim spikes
+    historical_months, baseline_paise = trim_monthly_spikes(months_txs)
+
     # Evaluate history sufficiency
-    # Sufficient history requires user to have had an account during the period and non-zero spending
+    # Sufficient history requires user to have had an account during the period and spending in
+    # at least 2 of the 3 months (otherwise the typical month is 0)
     user_created_date = (
         user.created_at.astimezone(IST).date()
         if hasattr(user, "created_at") and user.created_at is not None
         else date(2000, 1, 1)
     )
-    total_window_spend = sum(sum(txs) for _, txs in months_txs)
     has_sufficient_history = (
         (user_created_date <= overall_start or user_created_date <= completed_months[1][0])
-        and total_window_spend > 0
+        and baseline_paise > 0
     )
-
-    # Trim spikes
-    historical_months, baseline_paise = trim_monthly_spikes(months_txs)
 
     # Compute median of trimmed monthly totals
     raw_median_paise = compute_median([m.net_paise for m in historical_months])

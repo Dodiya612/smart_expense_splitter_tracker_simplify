@@ -5,7 +5,7 @@
  * - Transparent 3-month median calculation display
  * - Spike-trimming amounts and savings level deduction (0%, 5%, 10%)
  * - AI explanation from Groq or deterministic fallback with clear provenance badge
- * - Insufficient history advisory notice
+ * - Insufficient history advisory notice; no amount or Apply button when there is nothing to suggest
  * - Interactive Apply action that prefills budget modal for user confirmation
  */
 
@@ -29,6 +29,7 @@ import type {
   SavingsLevelPercent,
 } from '../services/budgetsApi';
 import { DEFAULT_BUDGET_CATEGORIES, getCategoryMeta } from '../utils/categories';
+import { hasSuggestedLimit } from '../utils/recommendation';
 
 export interface BudgetRecommendationCardProps {
   recommendation: BudgetRecommendation | null;
@@ -55,6 +56,7 @@ export function BudgetRecommendationCard({
 }: BudgetRecommendationCardProps) {
   const theme = useTheme();
 
+  const hasSuggestion = recommendation !== null && hasSuggestedLimit(recommendation);
   const isAiSource = recommendation?.source === 'ai';
   const totalSpikesPaise =
     recommendation?.historicalMonths.reduce((sum, m) => sum + m.spikePaise, 0) ?? 0;
@@ -74,7 +76,7 @@ export function BudgetRecommendationCard({
           </AppText>
         </View>
 
-        {recommendation && (
+        {recommendation && hasSuggestion && (
           <View
             style={[
               styles.badge,
@@ -252,8 +254,31 @@ export function BudgetRecommendationCard({
         </View>
       )}
 
+      {/* ── Nothing to suggest yet ─────────────────────────────── */}
+      {!isLoading && !error && recommendation && !hasSuggestion && (
+        <View
+          testID="rec-no-suggestion"
+          style={[
+            styles.noSuggestion,
+            {
+              backgroundColor: theme.colors.surfaceMuted,
+              borderRadius: theme.radii.md,
+              padding: theme.spacing.md,
+              gap: theme.spacing.xs,
+            },
+          ]}
+        >
+          <AppText variant="bodyStrong" color="textPrimary" style={styles.centerText}>
+            No suggestion yet
+          </AppText>
+          <AppText variant="small" color="textSecondary" style={styles.centerText}>
+            {`${selectedCategoryId ? `${categoryLabel} needs` : 'You need'} spending in at least 2 of the last 3 full months. You can still set a budget yourself.`}
+          </AppText>
+        </View>
+      )}
+
       {/* ── Main Recommendation Details ───────────────────────── */}
-      {!isLoading && !error && recommendation && (
+      {!isLoading && !error && recommendation && hasSuggestion && (
         <>
           {/* Insufficient History Notice */}
           {!recommendation.hasSufficientHistory && (
@@ -481,6 +506,9 @@ const styles = StyleSheet.create({
   loadingBox: {
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  noSuggestion: {
+    alignItems: 'center',
   },
   errorBox: {
     borderWidth: 1,
