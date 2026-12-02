@@ -101,6 +101,10 @@ export function groupExpenseErrorMessage(code: string, fallback: string): string
       return 'That category is not available. Pick another one.';
     case 'NOT_FOUND':
       return 'This group no longer exists, or you are not a member.';
+    case 'VERSION_CONFLICT':
+      return 'Someone changed this expense while you were editing. Go back and open it again to see the latest version.';
+    case 'INSUFFICIENT_PERMISSIONS':
+      return 'Only the person who added this expense, the payer or a group admin can change it.';
     default:
       return fallback;
   }

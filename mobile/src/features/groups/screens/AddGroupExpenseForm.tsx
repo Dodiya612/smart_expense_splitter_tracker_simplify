@@ -9,7 +9,7 @@ import { useTheme } from '@/theme';
 import { ChoiceChips } from '../components/ChoiceChips';
 import { GroupScreenHeader } from '../components/GroupScreenHeader';
 import { SplitEditor } from '../components/SplitEditor';
-import { useAddGroupExpense } from '../hooks/useAddGroupExpense';
+import { useAddGroupExpense, type GroupExpenseEdit } from '../hooks/useAddGroupExpense';
 import type { GroupDetail } from '../types';
 import { GROUP_EXPENSE_CATEGORIES } from '../utils/groupCategories';
 import { DESCRIPTION_MAX_LENGTH, NOTES_MAX_LENGTH } from '../utils/groupExpenseForm';
@@ -17,13 +17,15 @@ import { DESCRIPTION_MAX_LENGTH, NOTES_MAX_LENGTH } from '../utils/groupExpenseF
 export interface AddGroupExpenseFormProps {
   group: GroupDetail;
   currentUserId?: string;
+  /** Edit an existing expense instead of adding one. */
+  edit?: GroupExpenseEdit;
 }
 
-/** The loaded form for AddGroupExpenseScreen (T-31). */
-export function AddGroupExpenseForm({ group, currentUserId }: AddGroupExpenseFormProps) {
+/** The loaded form for AddGroupExpenseScreen (T-31) and EditGroupExpenseScreen. */
+export function AddGroupExpenseForm({ group, currentUserId, edit }: AddGroupExpenseFormProps) {
   const theme = useTheme();
   const memberIds = useMemo(() => group.members.map((m) => m.userId), [group.members]);
-  const form = useAddGroupExpense(group.id, memberIds, currentUserId);
+  const form = useAddGroupExpense(group.id, memberIds, currentUserId, edit);
   const payerOptions = group.members.map((m) => ({
     id: m.userId,
     label: m.userId === currentUserId ? 'You' : m.name,
@@ -31,7 +33,10 @@ export function AddGroupExpenseForm({ group, currentUserId }: AddGroupExpenseFor
 
   const handleSave = async () => {
     const saved = await form.save();
-    if (saved) {
+    if (saved && edit) {
+      if (router.canGoBack()) router.back();
+      else router.replace({ pathname: '/groups/[id]', params: { id: group.id } } as Href);
+    } else if (saved) {
       router.replace({
         pathname: '/group-balances',
         params: { groupId: group.id, groupName: group.name },
@@ -41,7 +46,7 @@ export function AddGroupExpenseForm({ group, currentUserId }: AddGroupExpenseFor
 
   return (
     <ScreenContainer scrollable>
-      <GroupScreenHeader title="Add group expense" subtitle={group.name} />
+      <GroupScreenHeader title={edit ? 'Edit group expense' : 'Add group expense'} subtitle={group.name} />
       <View style={{ gap: theme.spacing.lg, marginTop: theme.spacing.sm }}>
         <AppInput
           label="Total amount (₹)"
@@ -98,7 +103,7 @@ export function AddGroupExpenseForm({ group, currentUserId }: AddGroupExpenseFor
           </AppText>
         ) : null}
         <Button
-          label="Save expense"
+          label={edit ? 'Save changes' : 'Save expense'}
           fullWidth
           loading={form.isSaving}
           disabled={!form.preview.isBalanced}

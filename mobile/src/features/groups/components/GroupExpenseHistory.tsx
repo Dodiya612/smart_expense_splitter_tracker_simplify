@@ -6,21 +6,23 @@ import { Button } from '@/components/ui/Button';
 import { useTheme } from '@/theme';
 import { formatPaise } from '@/utils/money';
 import { useGroupExpenses } from '../hooks/useGroupExpenses';
-import type { GroupMember } from '../types';
+import type { GroupExpenseSummary, GroupMember } from '../types';
 import { expenseAccessibilityLabel, expenseMeta } from '../utils/archivedGroups';
 
 export interface GroupExpenseHistoryProps {
   groupId: string;
   members: GroupMember[];
   currentUserId?: string;
+  /** Live groups: open an expense. Archived groups leave it out, so rows don't open. */
+  onOpen?: (expense: GroupExpenseSummary) => void;
 }
 
 /**
  * The group's expenses, newest first, on every group screen (live and archived). Rows show
- * the amount, description, who paid and the date; they do not open anything. The list
- * reloads when the screen comes back into focus.
+ * the amount, description, who paid and the date; on a live group a row opens the expense.
+ * The list reloads when the screen comes back into focus.
  */
-export function GroupExpenseHistory({ groupId, members, currentUserId }: GroupExpenseHistoryProps) {
+export function GroupExpenseHistory({ groupId, members, currentUserId, onOpen }: GroupExpenseHistoryProps) {
   const theme = useTheme();
   const { expenses, isLoading, error, retry } = useGroupExpenses(groupId, { reloadOnFocus: true });
 
@@ -44,10 +46,14 @@ export function GroupExpenseHistory({ groupId, members, currentUserId }: GroupEx
     );
   } else {
     body = expenses.map((expense) => (
-      <AppCard key={expense.id}>
+      <AppCard
+        key={expense.id}
+        onPress={onOpen ? () => onOpen(expense) : undefined}
+        accessibilityLabel={onOpen ? expenseAccessibilityLabel(expense, members, currentUserId) : undefined}
+        accessibilityHint={onOpen ? 'Opens the expense' : undefined}>
         <View
-          accessible
-          accessibilityLabel={expenseAccessibilityLabel(expense, members, currentUserId)}
+          accessible={!onOpen}
+          accessibilityLabel={onOpen ? undefined : expenseAccessibilityLabel(expense, members, currentUserId)}
           style={[styles.row, { gap: theme.spacing.md }]}>
           <View style={styles.text}>
             <AppText variant="bodyStrong" numberOfLines={1}>
