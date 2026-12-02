@@ -1,8 +1,8 @@
 /**
- * Group screen (T-29 / US-17): group info, invite card for admins, member list,
- * a link to the group's balances (T-33), Add group expense (T-31), Leave group (T-35)
- * and group settings (T-59). An archived group (B15) opens read-only: an Archived
- * banner, its expenses and balances, and none of the actions.
+ * Group screen (T-29 / US-17): group info, invite card for admins, member list, the
+ * group's expenses, a link to the group's balances (T-33), Add group expense (T-31),
+ * Leave group (T-35) and group settings (T-59). An archived group (B15) opens read-only:
+ * an Archived banner, its expenses and balances, and none of the actions.
  */
 
 import React from 'react';
@@ -14,11 +14,10 @@ import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { useTheme } from '@/theme';
 import { ArchivedGroupBanner } from '../components/ArchivedGroupBanner';
-import { GroupExpenseHistory } from '../components/GroupExpenseHistory';
+import { GroupDetailFooter } from '../components/GroupDetailFooter';
 import { GroupScreenHeader } from '../components/GroupScreenHeader';
 import { GroupStateView } from '../components/GroupStateView';
 import { InviteCodeCard } from '../components/InviteCodeCard';
-import { LeaveGroupSection } from '../components/LeaveGroupSection';
 import { MemberListItem } from '../components/MemberListItem';
 import { useGroupDetail } from '../hooks/useGroupDetail';
 import { balancesParams, groupActions, isArchivedGroup } from '../utils/archivedGroups';
@@ -124,13 +123,7 @@ export function GroupDetailScreen({ groupId }: GroupDetailScreenProps) {
       keyExtractor={(m) => m.userId}
       renderItem={({ item }) => <MemberListItem member={item} isCurrentUser={item.userId === user?.id} />}
       ListHeaderComponent={header}
-      ListFooterComponent={
-        readOnly ? (
-          <GroupExpenseHistory groupId={group.id} members={group.members} currentUserId={user?.id} />
-        ) : actions.leave ? (
-          <LeaveGroupSection group={group} currentUserId={user?.id} />
-        ) : null
-      }
+      ListFooterComponent={<GroupDetailFooter group={group} currentUserId={user?.id} />}
       ListEmptyComponent={
         <AppText variant="small" color="textSecondary">
           No active members.
