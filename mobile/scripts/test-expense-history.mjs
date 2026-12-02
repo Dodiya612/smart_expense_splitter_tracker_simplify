@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert';
 
 import { CATEGORIES } from '../src/features/expenses/types.ts';
+import {
+  matchesHistoryFilters as matchesFilter,
+  shouldSkipFetch,
+} from '../src/features/expenses/utils/historyFilters.ts';
 
 // ---------------------------------------------------------------------------
 // Pure logic matching ExpenseHistoryScreen list state and filtering
@@ -35,20 +39,6 @@ function determineHistoryScreenState({
     return isFiltered ? 'NO_RESULTS' : 'EMPTY';
   }
   return 'POPULATED';
-}
-
-function matchesFilter(expense, { categoryId, query }) {
-  if (categoryId && expense.categoryId !== categoryId) {
-    return false;
-  }
-  if (query && query.trim()) {
-    const q = query.trim().toLowerCase();
-    const notes = (expense.notes || '').toLowerCase();
-    const description = (expense.description || '').toLowerCase();
-    const merchant = (expense.merchant || '').toLowerCase();
-    return notes.includes(q) || description.includes(q) || merchant.includes(q);
-  }
-  return true;
 }
 
 // ---------------------------------------------------------------------------
@@ -173,6 +163,21 @@ test('ExpenseHistoryScreen filter matching integrity', async (t) => {
   await t.test('passes everything when no filters are applied', () => {
     assert.strictEqual(matchesFilter(item, {}), true);
     assert.strictEqual(matchesFilter(item, { query: '   ' }), true);
+  });
+});
+
+test('requests while another one is still loading', async (t) => {
+  await t.test('a new filter is always sent, even on a slow server', () => {
+    assert.strictEqual(shouldSkipFetch('first', true, false), false);
+    assert.strictEqual(shouldSkipFetch('first', false, false), false);
+  });
+
+  await t.test('refresh, retry and next page still wait for the request in flight', () => {
+    assert.strictEqual(shouldSkipFetch('reload', true, true), true);
+    assert.strictEqual(shouldSkipFetch('reload', false, false), false);
+    assert.strictEqual(shouldSkipFetch('next-page', true, true), true);
+    assert.strictEqual(shouldSkipFetch('next-page', false, true), false);
+    assert.strictEqual(shouldSkipFetch('next-page', false, false), true);
   });
 });
 

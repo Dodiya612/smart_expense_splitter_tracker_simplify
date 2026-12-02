@@ -166,7 +166,8 @@ export async function fetchExpenses({
   queryParams.set('offset', String(offset));
 
   if (categoryId) {
-    queryParams.set('category_id', categoryId);
+    // The server filters by category UUID; the app's short ids ('food') get a 422.
+    queryParams.set('category_id', toServerCategoryId(categoryId));
   }
   if (from) {
     queryParams.set('from', from);

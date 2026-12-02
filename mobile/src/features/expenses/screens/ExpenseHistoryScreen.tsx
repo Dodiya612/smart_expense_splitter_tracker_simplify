@@ -39,6 +39,10 @@ import { useExpenses } from '../hooks/useExpenses';
 import { useDeleteExpense } from '../hooks/useDeleteExpense';
 import { ExpenseListItem } from '../components/ExpenseListItem';
 import { ExpenseHistorySkeleton } from '../components/ExpenseHistorySkeleton';
+import { matchesHistoryFilters } from '../utils/historyFilters';
+
+/** Wait for a pause in typing before searching, so each letter isn't a request. */
+const SEARCH_DEBOUNCE_MS = 400;
 
 export interface ExpenseHistoryScreenProps {
   initialCategoryId?: string;
@@ -61,11 +65,18 @@ export function ExpenseHistoryScreen({
     urlParams.categoryId ?? initialCategoryId ?? null
   );
   const [searchQuery, setSearchQuery] = useState(urlParams.q ?? '');
+  const [appliedQuery, setAppliedQuery] = useState(searchQuery.trim());
+
+  useEffect(() => {
+    const timer = setTimeout(() => setAppliedQuery(searchQuery.trim()), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
 
   // ── Data Hook ───────────────────────────────────────────────────────────────
   const {
     expenses,
     isLoading,
+    hasLoadedOnce,
     isRefreshing,
     isLoadingMore,
     error,
@@ -77,7 +88,7 @@ export function ExpenseHistoryScreen({
   } = useExpenses({
     limit: 20,
     categoryId: selectedCategoryId || undefined,
-    query: searchQuery.trim() || undefined,
+    query: appliedQuery || undefined,
   });
 
   // ── Local Deletion / Undo Overlay (US-08) ───────────────────────────────────
@@ -87,7 +98,10 @@ export function ExpenseHistoryScreen({
   const displayedExpenses = useMemo(() => {
     // Combine restored items with backend items excluding deletedIds
     const filteredBase = expenses.filter((e) => !deletedIds.has(e.id));
-    const combined = [...restoredItems, ...filteredBase];
+    const restoredHere = restoredItems.filter((e) =>
+      matchesHistoryFilters(e, { categoryId: selectedCategoryId, query: appliedQuery })
+    );
+    const combined = [...restoredHere, ...filteredBase];
 
     // Deduplicate by ID
     const seen = new Set<string>();
@@ -96,7 +110,7 @@ export function ExpenseHistoryScreen({
       seen.add(item.id);
       return true;
     });
-  }, [expenses, deletedIds, restoredItems]);
+  }, [expenses, deletedIds, restoredItems, selectedCategoryId, appliedQuery]);
 
   // ── Waking-Up State Detection (US-32 / T-62) ────────────────────────────────
   const [isWakingUp, setIsWakingUp] = useState(false);
@@ -178,10 +192,11 @@ export function ExpenseHistoryScreen({
   const handleClearFilters = useCallback(() => {
     setSelectedCategoryId(null);
     setSearchQuery('');
+    setAppliedQuery('');
     router.setParams({ q: undefined, categoryId: undefined });
   }, []);
 
-  const isFiltered = Boolean(selectedCategoryId || searchQuery.trim());
+  const isFiltered = Boolean(selectedCategoryId || appliedQuery);
 
   // ── Render Header Component ─────────────────────────────────────────────────
   const renderHeader = () => (
@@ -514,7 +529,9 @@ export function ExpenseHistoryScreen({
     );
   };
 
-  if (isLoading && displayedExpenses.length === 0) {
+  // Only the very first load replaces the whole screen. Later loads (filters, search)
+  // keep the header, so the search box and chips stay usable.
+  if (isLoading && !hasLoadedOnce && displayedExpenses.length === 0) {
     return (
       <View style={[styles.root, { backgroundColor: theme.colors.background }]}>
         {isWakingUp && (
@@ -585,7 +602,9 @@ export function ExpenseHistoryScreen({
               onDelete={requestDelete}
             />
           )}
-          ListHeaderComponent={renderHeader}
+          // An element, not a function: FlatList remounts an inline function on every
+          // render, which makes the search box lose focus after each letter.
+          ListHeaderComponent={renderHeader()}
           ListFooterComponent={renderFooter}
           ListEmptyComponent={renderEmptyComponent}
           onEndReached={() => {
