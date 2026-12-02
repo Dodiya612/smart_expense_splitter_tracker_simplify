@@ -358,13 +358,15 @@ export class FastApiClient implements ApiClient {
   async post<T>(
     endpoint: string,
     body?: unknown,
-    headers?: Record<string, string>
+    headers?: Record<string, string>,
+    timeoutMs?: number
   ): Promise<T> {
     return await this.executeRequest<T>(endpoint, {
       method: 'POST',
       body: body !== undefined ? JSON.stringify(body) : undefined,
       headers,
       requiresAuth: true,
+      timeoutMs,
     });
   }
 

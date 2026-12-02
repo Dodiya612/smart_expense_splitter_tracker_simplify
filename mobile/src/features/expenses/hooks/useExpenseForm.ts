@@ -9,8 +9,8 @@
  *  - `onSuccess` callback receives the saved Expense so the list can update
  *    immediately (instant appearance requirement, US-07).
  *  - T-45 / US-14: with "Repeat this expense" on, the expense is saved and then a
- *    recurring rule is created from the next date. A retry replays both with the
- *    same keys, so neither is ever stored twice.
+ *    recurring rule is created from the next date. Neither is ever stored twice, also
+ *    when the form is edited after the rule failed (utils/saveNewExpense.ts).
  *  - T-54 / US-16: a scanned bill (`billDraft`) fills the form. Nothing is saved
  *    until the user confirms; the save then links the bill (receiptId) and merchant.
  */
@@ -28,6 +28,7 @@ import {
 } from '@/features/recurring/utils/recurring';
 import { createExpense, newIdempotencyKey, updateExpense } from '../services/expenseApi';
 import type { Expense, ExpenseFormErrors, ExpenseFormValues, PaymentMode } from '../types';
+import { createNewExpenseSaver } from '../utils/saveNewExpense';
 import { createSubmissionKeyTracker, runSubmission } from '../utils/submission';
 import { amountToPaise, validateExpenseForm } from '../utils/validation';
 
@@ -65,6 +66,19 @@ const EMPTY_FORM: ExpenseFormValues = {
   isRecurring: false,
   frequency: 'monthly',
 };
+
+/** The values both a create and an update send. */
+function expenseFields(submitted: ExpenseFormValues, idempotencyKey: string) {
+  return {
+    amountPaise: amountToPaise(submitted.amountRaw),
+    categoryId: submitted.categoryId,
+    date: submitted.date,
+    paymentMode: submitted.paymentMode,
+    notes: submitted.notes.trim(),
+    isRecurring: submitted.isRecurring,
+    idempotencyKey,
+  };
+}
 
 /** A failed rule create after the expense saved: keep the form and offer Try again. */
 function repeatSetupError(err: unknown): ApiError {
@@ -116,6 +130,27 @@ export function useExpenseForm({
   // Same submission (retry) → same idempotency key; changed values → new key (US-07, US-34).
   const keyTrackerRef = useRef(createSubmissionKeyTracker(newIdempotencyKey));
 
+  // Remembers a saved expense whose repeat failed, so it is never added twice.
+  const [newExpenseSaver] = useState(() =>
+    createNewExpenseSaver({
+      create: (submitted, key) =>
+        createExpense({
+          ...expenseFields(submitted, key),
+          ...(billDraft
+            ? { receiptId: billDraft.receiptId, merchant: billDraft.merchant ?? undefined }
+            : {}),
+        }),
+      update: (saved, submitted, key) =>
+        updateExpense(saved.id, { ...expenseFields(submitted, key), version: saved.version }),
+      createRepeat: (submitted, expenseKey) =>
+        createRecurringRule(
+          ruleFromExpenseForm(submitted, kolkataToday()),
+          ruleIdempotencyKey(expenseKey)
+        ),
+      repeatError: repeatSetupError,
+    })
+  );
+
   const handleFieldChange = useCallback(
     <K extends keyof ExpenseFormValues>(field: K, value: ExpenseFormValues[K]) => {
       setValues((prev) => ({ ...prev, [field]: value }));
@@ -140,43 +175,23 @@ export function useExpenseForm({
         formValues,
         keyTrackerRef.current,
         async (submitted, idempotencyKey): Promise<Expense> => {
-          const base = {
-            amountPaise: amountToPaise(submitted.amountRaw),
-            categoryId: submitted.categoryId,
-            date: submitted.date,
-            paymentMode: submitted.paymentMode,
-            notes: submitted.notes.trim(),
-            isRecurring: submitted.isRecurring,
-            idempotencyKey,
-          };
           if (isEditMode && existingExpense) {
             return updateExpense(existingExpense.id, {
-              ...base,
+              ...expenseFields(submitted, idempotencyKey),
               version: existingExpense.version,
             });
           }
-          const saved = await createExpense(
-            billDraft
-              ? { ...base, receiptId: billDraft.receiptId, merchant: billDraft.merchant ?? undefined }
-              : base
-          );
-          if (!submitted.isRecurring) return saved;
-          try {
-            await createRecurringRule(
-              ruleFromExpenseForm(submitted, kolkataToday()),
-              ruleIdempotencyKey(idempotencyKey)
-            );
-          } catch (err) {
-            throw repeatSetupError(err);
-          }
-          return { ...saved, isRecurring: true };
+          return newExpenseSaver.save(submitted, idempotencyKey);
         }
       );
       setIsLoading(false);
 
       if (outcome.ok) {
         // The next "add" is a new submission with a fresh key.
-        if (!isEditMode) keyTrackerRef.current.reset();
+        if (!isEditMode) {
+          keyTrackerRef.current.reset();
+          newExpenseSaver.reset();
+        }
         onSuccess(outcome.saved);
       } else if (outcome.error.code === 'VERSION_CONFLICT') {
         setHasConflict(true);
@@ -184,7 +199,7 @@ export function useExpenseForm({
         setSubmitError(outcome.error);
       }
     },
-    [billDraft, existingExpense, isEditMode, onSuccess]
+    [existingExpense, isEditMode, newExpenseSaver, onSuccess]
   );
 
   const handleSubmit = useCallback(async () => {

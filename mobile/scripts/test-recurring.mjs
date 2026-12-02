@@ -161,7 +161,7 @@ test('T-45 (finishing T-19): create-expense body uses paise, a UUID category and
     paymentMode: 'card',
     notes: 'Lunch',
   });
-  assert.strictEqual(expenseDescription('', 'food'), 'Food & Drink');
+  assert.strictEqual(expenseDescription('', 'food'), 'Food & Dining');
   assert.strictEqual(expenseDescription('x'.repeat(400), 'food').length, 255);
 });
 

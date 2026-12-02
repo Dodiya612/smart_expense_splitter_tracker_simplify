@@ -658,6 +658,7 @@ export function ExpenseHistoryScreen({
         durationMs={10_000}
         onUndo={handleUndo}
         onDismissed={handleToastDismissed}
+        aboveTabBar
       />
     </View>
   );

@@ -13,9 +13,8 @@
  * Usage – Review a scanned bill (T-54 / US-16; opened by /scan-bill):
  *   router.replace({ pathname: '/add-expense', params: { draft: encodeDraft(draft) } });
  *
- * On success the saved expense is stringified and passed back via
- * `router.replace` so the calling screen can update its list immediately
- * (instant-appearance requirement, US-07).
+ * On success it opens Home, which loads the latest expenses when it is shown. The saved
+ * expense is not passed along: route params show in the web address.
  */
 
 import React, { Suspense, lazy } from 'react';
@@ -45,13 +44,8 @@ export default function AddExpenseRoute() {
   // A malformed draft opens the normal empty form.
   const billDraft = existingExpense ? undefined : decodeDraft(params.draft);
 
-  function handleSuccess(saved: Expense) {
-    // Return the saved expense to the previous screen via a shared param so the
-    // list can prepend / update the row without a full refetch.
-    router.replace({
-      pathname: '/(tabs)/home',
-      params: { savedExpense: JSON.stringify(saved) },
-    });
+  function handleSuccess() {
+    router.replace('/(tabs)/home');
   }
 
   function handleCancel() {
