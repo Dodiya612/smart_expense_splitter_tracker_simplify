@@ -98,6 +98,7 @@ export type NotificationTarget =
   | { pathname: '/group-balances'; params: { groupId: string; groupName?: string } }
   | { pathname: '/(tabs)/groups' }
   | { pathname: '/recurring' }
+  | { pathname: '/budgets' }
   | null;
 
 export function notificationTarget(item: NotificationItem): NotificationTarget {
@@ -106,8 +107,11 @@ export function notificationTarget(item: NotificationItem): NotificationTarget {
     // T-45: "added tomorrow – tap to pause" opens the recurring list.
     return { pathname: '/recurring' };
   }
-  if (kind === 'invitation_received' || kind === 'member_removed') {
-    // The group is not (or not yet) viewable: the Groups tab is the safe landing place.
+  if (kind === 'budget_warning' || kind === 'budget_exceeded') {
+    return { pathname: '/budgets' };
+  }
+  if (kind === 'invitation_received' || kind === 'member_removed' || kind === 'group_deleted') {
+    // The group is not (or not yet, or no longer) viewable: the Groups tab is the safe landing place.
     return { pathname: '/(tabs)/groups' };
   }
   if (!item.groupId) return null;
@@ -140,6 +144,12 @@ const KIND_LABELS: Record<NotificationKind, { label: string; hint: string }> = {
     label: 'Skipped recurring expenses',
     hint: 'A repeating expense could not be added on its date',
   },
+  budget_warning: { label: 'Budget warnings', hint: 'You have used 80% of a budget' },
+  budget_exceeded: { label: 'Budget exceeded', hint: 'You have used all of a budget' },
+  group_updated: { label: 'Group changes', hint: 'Someone renames a group or edits its details' },
+  member_role_changed: { label: 'Role changes', hint: 'You or another member becomes a co-admin or a member' },
+  group_archived: { label: 'Archived groups', hint: 'One of your groups is archived' },
+  group_deleted: { label: 'Deleted groups', hint: 'One of your groups is deleted' },
 };
 
 export function preferenceLabel(kind: string): { label: string; hint: string } {

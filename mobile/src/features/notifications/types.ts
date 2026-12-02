@@ -21,6 +21,14 @@ export const NOTIFICATION_KINDS = [
   // T-44 / T-45 recurring expenses: the day-before reminder, and a date that was skipped.
   'recurring_expense_upcoming',
   'recurring_expense_skipped',
+  // T-48 budgets: 80% and 100% of a limit.
+  'budget_warning',
+  'budget_exceeded',
+  // T-59 group settings.
+  'group_updated',
+  'member_role_changed',
+  'group_archived',
+  'group_deleted',
 ] as const;
 
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];

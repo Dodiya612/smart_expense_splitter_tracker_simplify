@@ -20,6 +20,14 @@ const KIND_ICONS: Record<string, IconName> = {
   member_removed: 'person-remove-outline',
   member_left: 'exit-outline',
   password_changed: 'lock-closed-outline',
+  recurring_expense_upcoming: 'repeat-outline',
+  recurring_expense_skipped: 'repeat-outline',
+  budget_warning: 'warning-outline',
+  budget_exceeded: 'alert-circle-outline',
+  group_updated: 'create-outline',
+  member_role_changed: 'people-outline',
+  group_archived: 'archive-outline',
+  group_deleted: 'trash-outline',
 };
 
 export interface NotificationRowProps {
