@@ -26,10 +26,8 @@ export function NotificationBell() {
           width: theme.minTouchTarget,
           height: theme.minTouchTarget,
           borderRadius: theme.radii.pill,
-          backgroundColor: theme.colors.surface,
-          borderColor: theme.colors.border,
+          backgroundColor: pressed ? theme.colors.actionSoftPressed : theme.colors.actionSoft,
         },
-        pressed && styles.pressed,
       ]}>
       <Ionicons name="notifications-outline" size={22} color={theme.colors.textPrimary} />
       {label ? (
@@ -38,7 +36,7 @@ export function NotificationBell() {
             styles.badge,
             {
               backgroundColor: theme.colors.primary,
-              borderColor: theme.colors.surface,
+              borderColor: theme.colors.background,
               borderRadius: theme.radii.pill,
               paddingHorizontal: theme.spacing.xs,
             },
@@ -53,8 +51,7 @@ export function NotificationBell() {
 }
 
 const styles = StyleSheet.create({
-  button: { alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  pressed: { opacity: 0.6 },
+  button: { alignItems: 'center', justifyContent: 'center' },
   badge: {
     position: 'absolute',
     top: -2,

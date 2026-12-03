@@ -138,12 +138,11 @@ export function SkeletonCard({ height, style, children }: SkeletonCardProps) {
       style={[
         styles.card,
         {
-          backgroundColor: theme.colors.surface,
+          backgroundColor: 'transparent',
           borderColor: theme.colors.border,
-          borderRadius: theme.radii.lg,
+          borderRadius: theme.radii.md,
           padding: theme.spacing.md,
           gap: theme.spacing.md,
-          ...theme.shadows.card,
         },
         height ? { height } : null,
         style,

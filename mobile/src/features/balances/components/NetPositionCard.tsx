@@ -54,7 +54,7 @@ export function NetPositionCard({
       style={[
         styles.card,
         {
-          backgroundColor: theme.colors.surface,
+          backgroundColor: 'transparent',
           borderColor: theme.colors.border,
           gap: theme.spacing.md,
         },
@@ -202,6 +202,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    flexWrap: 'wrap',
+    gap: 8,
   },
   titleWithIcon: {
     flexDirection: 'row',

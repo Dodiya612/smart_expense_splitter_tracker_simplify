@@ -178,21 +178,15 @@ export function SuggestionChip({
             style={({ pressed }) => [
               styles.actionBtn,
               {
-                backgroundColor: palette.fill,
+                backgroundColor: theme.colors.primary,
                 borderRadius: theme.radii.pill,
-                paddingHorizontal: theme.spacing.md,
-                minHeight: 28,
+                paddingHorizontal: theme.spacing.xl,
+                minHeight: theme.minTouchTarget,
               },
               pressed && styles.pressed,
             ]}
           >
-            <AppText
-              variant="caption"
-              style={{
-                color: theme.colors.surface,
-                fontFamily: theme.fontFamily.semibold,
-              }}
-            >
+            <AppText variant="bodyStrong" color="textOnPrimary">
               Accept
             </AppText>
           </Pressable>

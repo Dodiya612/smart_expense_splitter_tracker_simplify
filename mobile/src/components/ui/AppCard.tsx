@@ -29,12 +29,11 @@ export function AppCard({
   const theme = useTheme();
 
   const cardStyle: ViewStyle = {
-    backgroundColor: theme.colors.surface,
+    backgroundColor: 'transparent',
     borderColor: theme.colors.border,
     borderWidth: 1,
-    borderRadius: theme.radii.lg,
+    borderRadius: theme.radii.md,
     padding: theme.spacing.md,
-    ...theme.shadows.card,
   };
 
   if (onPress) {
@@ -48,7 +47,7 @@ export function AppCard({
           styles.base,
           cardStyle,
           { minHeight: theme.minTouchTarget },
-          pressed && [styles.pressed, { elevation: 1, shadowOpacity: 0.04 }],
+          pressed && { backgroundColor: theme.colors.actionSoft },
           style,
         ]}>
         {children}
@@ -66,8 +65,5 @@ export function AppCard({
 const styles = StyleSheet.create({
   base: {
     width: '100%',
-  },
-  pressed: {
-    opacity: 0.88,
   },
 });

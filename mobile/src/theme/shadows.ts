@@ -1,30 +1,20 @@
 /**
- * Elevation tokens for selective neumorphic depth.
- * iOS uses shadow*, Android uses elevation.
- * Android requires backgroundColor on the elevated element to cast a shadow.
+ * Elevation tokens. The design is flat: every token keeps its keys (so existing
+ * `...theme.shadows.x` spreads still type-check) but casts no shadow.
+ * Separation comes from whitespace and `colors.border` dividers instead.
  */
+const flat = {
+  shadowColor: 'transparent',
+  shadowOpacity: 0,
+  shadowRadius: 0,
+  shadowOffset: { width: 0, height: 0 },
+  elevation: 0,
+} as const;
+
 export const shadows = {
-  card: {
-    shadowColor: '#172B4D',
-    shadowOpacity: 0.12,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 6 },
-    elevation: 4,
-  },
-  floating: {
-    shadowColor: '#172B4D',
-    shadowOpacity: 0.16,
-    shadowRadius: 24,
-    shadowOffset: { width: 0, height: 8 },
-    elevation: 8,
-  },
-  button: {
-    shadowColor: '#172B4D',
-    shadowOpacity: 0.14,
-    shadowRadius: 6,
-    shadowOffset: { width: 0, height: 3 },
-    elevation: 3,
-  },
+  card: flat,
+  floating: flat,
+  button: flat,
 } as const;
 
 export type ShadowTokens = typeof shadows;

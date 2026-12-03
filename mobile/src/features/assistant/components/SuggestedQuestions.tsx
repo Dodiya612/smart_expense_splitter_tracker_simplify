@@ -40,14 +40,14 @@ export function SuggestedQuestions({ questions, onAsk, disabled = false, title }
               {
                 minHeight: theme.minTouchTarget,
                 borderRadius: theme.radii.pill,
-                borderColor: theme.colors.info.fill,
-                backgroundColor: theme.colors.info.soft,
+                borderColor: 'transparent',
+                backgroundColor: pressed ? theme.colors.actionSoftPressed : theme.colors.actionSoft,
                 paddingHorizontal: theme.spacing.md,
                 paddingVertical: theme.spacing.xs,
-                opacity: disabled ? 0.5 : pressed ? 0.7 : 1,
+                opacity: disabled ? 0.5 : 1,
               },
             ]}>
-            <AppText variant="small" color="info">
+            <AppText variant="small" color="textPrimary">
               {q}
             </AppText>
           </Pressable>

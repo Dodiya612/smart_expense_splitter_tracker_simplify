@@ -55,14 +55,15 @@ export function Button({
           opacity: pressed ? 0.88 : 1,
         };
       case 'secondary':
+        // Soft action: charcoal at 8% (never a white background).
         return {
-          backgroundColor: pressed ? theme.colors.border : theme.colors.surfaceMuted,
+          backgroundColor: pressed ? theme.colors.actionSoftPressed : theme.colors.actionSoft,
         };
       case 'outline':
         return {
-          backgroundColor: pressed ? theme.colors.surfaceMuted : 'transparent',
+          backgroundColor: pressed ? theme.colors.actionSoft : 'transparent',
           borderWidth: 1.5,
-          borderColor: theme.colors.borderStrong,
+          borderColor: theme.colors.primary,
         };
     }
   };
@@ -108,8 +109,8 @@ export function Button({
         styles.base,
         {
           minHeight: theme.minTouchTarget,
-          borderRadius: theme.radii.md,
-          paddingHorizontal: theme.spacing.lg,
+          borderRadius: theme.radii.pill,
+          paddingHorizontal: theme.spacing.xl,
           paddingVertical: theme.spacing.sm,
         },
         fullWidth && styles.fullWidth,

@@ -6,6 +6,7 @@ export type AppTextVariant =
   | 'display'
   | 'title'
   | 'heading'
+  | 'section'
   | 'body'
   | 'bodyStrong'
   | 'small'

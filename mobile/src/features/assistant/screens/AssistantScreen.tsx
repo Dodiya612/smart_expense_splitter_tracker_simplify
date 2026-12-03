@@ -79,7 +79,7 @@ export function AssistantScreen() {
             paddingBottom: theme.spacing.sm,
             gap: theme.spacing.sm,
             borderBottomColor: theme.colors.border,
-            backgroundColor: theme.colors.surface,
+            backgroundColor: theme.colors.background,
           },
         ]}>
         <Pressable
@@ -201,7 +201,7 @@ export function AssistantScreen() {
           styles.composer,
           {
             borderTopColor: theme.colors.border,
-            backgroundColor: theme.colors.surface,
+            backgroundColor: theme.colors.background,
             paddingHorizontal: theme.spacing.md,
             paddingTop: theme.spacing.sm,
             paddingBottom: Math.max(insets.bottom, theme.spacing.sm),

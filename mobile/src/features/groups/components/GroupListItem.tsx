@@ -23,7 +23,8 @@ export function GroupListItem({ group, onPress }: GroupListItemProps) {
     <AppCard
       onPress={() => onPress(group)}
       accessibilityLabel={`${group.name}, ${meta}`}
-      accessibilityHint="Opens the group">
+      accessibilityHint="Opens the group"
+      style={[styles.flatRow, { borderBottomColor: theme.colors.border, paddingVertical: theme.spacing.md }]}>
       <View style={[styles.row, { gap: theme.spacing.md }]}>
         <View
           style={[
@@ -52,6 +53,8 @@ export function GroupListItem({ group, onPress }: GroupListItemProps) {
 }
 
 const styles = StyleSheet.create({
+  // Flat list row: only a bottom divider (overrides AppCard's outline).
+  flatRow: { borderWidth: 0, borderBottomWidth: 1, borderRadius: 0, paddingHorizontal: 0 },
   row: { flexDirection: 'row', alignItems: 'center' },
   icon: { alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1 },

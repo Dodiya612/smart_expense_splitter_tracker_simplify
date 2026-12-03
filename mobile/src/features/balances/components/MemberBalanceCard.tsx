@@ -65,7 +65,7 @@ export function MemberBalanceCard({
       style={[
         styles.card,
         {
-          backgroundColor: theme.colors.surface,
+          backgroundColor: 'transparent',
           borderColor: theme.colors.border,
           gap: theme.spacing.sm,
           padding: theme.spacing.md,
@@ -136,28 +136,26 @@ export function MemberBalanceCard({
             style={({ pressed }) => [
               styles.settleButton,
               {
-                backgroundColor: isOwing ? theme.colors.primary : theme.colors.surfaceMuted,
-                borderColor: theme.colors.border,
-                borderRadius: theme.radii.sm,
+                backgroundColor: isOwing
+                  ? pressed ? theme.colors.primaryPressed : theme.colors.primary
+                  : pressed ? theme.colors.actionSoftPressed : theme.colors.actionSoft,
+                borderColor: 'transparent',
+                borderRadius: theme.radii.pill,
                 minHeight: theme.minTouchTarget,
                 gap: theme.spacing.sm,
-                paddingHorizontal: theme.spacing.md,
+                paddingHorizontal: theme.spacing.xl,
                 paddingVertical: theme.spacing.sm,
-                opacity: pressed ? 0.75 : 1,
               },
             ]}
           >
             <Ionicons
               name={isOwing ? 'card-outline' : 'receipt-outline'}
-              size={16}
+              size={18}
               color={isOwing ? theme.colors.textOnPrimary : theme.colors.textPrimary}
             />
             <AppText
-              variant="caption"
-              style={{
-                color: isOwing ? theme.colors.textOnPrimary : theme.colors.textPrimary,
-                fontFamily: theme.fontFamily.semibold,
-              }}
+              variant="bodyStrong"
+              style={{ color: isOwing ? theme.colors.textOnPrimary : theme.colors.textPrimary }}
             >
               Record settlement
             </AppText>

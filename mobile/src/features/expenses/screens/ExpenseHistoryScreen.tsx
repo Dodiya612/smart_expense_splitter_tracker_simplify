@@ -264,7 +264,7 @@ export function ExpenseHistoryScreen({
                 backgroundColor:
                   selectedCategoryId === null
                     ? theme.colors.primary
-                    : theme.colors.surfaceMuted,
+                    : theme.colors.surface,
                 borderColor:
                   selectedCategoryId === null
                     ? theme.colors.primary
@@ -285,8 +285,6 @@ export function ExpenseHistoryScreen({
           {/* Individual Category Chips */}
           {CATEGORIES.map((cat) => {
             const isSelected = selectedCategoryId === cat.id;
-            const palette = theme.categoryPalette[cat.paletteIndex];
-
             return (
               <Pressable
                 key={cat.id}
@@ -301,8 +299,8 @@ export function ExpenseHistoryScreen({
                     borderRadius: theme.radii.pill,
                     paddingHorizontal: theme.spacing.md,
                     paddingVertical: theme.spacing.xs,
-                    backgroundColor: isSelected ? palette.soft : theme.colors.surfaceMuted,
-                    borderColor: isSelected ? palette.fill : theme.colors.border,
+                    backgroundColor: isSelected ? theme.colors.primary : theme.colors.surface,
+                    borderColor: isSelected ? theme.colors.primary : theme.colors.border,
                   },
                   pressed && styles.pressed,
                 ]}
@@ -310,7 +308,7 @@ export function ExpenseHistoryScreen({
                 <AppText
                   variant="caption"
                   style={{
-                    color: isSelected ? palette.fill : theme.colors.textPrimary,
+                    color: isSelected ? theme.colors.textOnPrimary : theme.colors.textPrimary,
                     fontFamily: theme.fontFamily.semibold,
                   }}
                 >

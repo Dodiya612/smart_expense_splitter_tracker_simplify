@@ -30,7 +30,7 @@ export function BillDraftPanel({ draft }: BillDraftPanelProps) {
       style={[
         styles.panel,
         {
-          backgroundColor: theme.colors.surface,
+          backgroundColor: 'transparent',
           borderColor: theme.colors.border,
           borderRadius: theme.radii.md,
           padding: theme.spacing.md,

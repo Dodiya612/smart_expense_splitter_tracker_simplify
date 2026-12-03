@@ -46,7 +46,7 @@ export function ScanBillScreen() {
             paddingBottom: theme.spacing.md,
             gap: theme.spacing.sm,
             borderBottomColor: theme.colors.border,
-            backgroundColor: theme.colors.surface,
+            backgroundColor: theme.colors.background,
           },
         ]}>
         <Pressable
