@@ -1,223 +1,117 @@
-# Smart Expense Splitter & Tracker
+# Coinscious
 
-> A smart expense management application for tracking personal expenses,
-> splitting group expenses, managing budgets, and gaining intelligent
-> spending insights using Generative AI.
+Coinscious is a smart expense splitter and tracker. It keeps your personal spending and your shared expenses in one place and shows who owes whom.
 
-## 📌 About the Project
+Made by Group 28 for IT314 Software Engineering.
 
-Managing personal and shared expenses can become difficult when multiple
-people are involved. Tracking who paid, who owes whom, personal spending,
-budgets, and recurring expenses can become time-consuming.
+**Website:** https://coinscious-three.vercel.app
 
-**Smart Expense Splitter & Tracker** aims to bring these activities into
-a single platform.
+The server runs on a free plan. If nobody has used it for a while, the first request can take over a minute.
 
-The system is designed to help users:
+## Features
 
-- Track and categorize personal expenses
-- Create groups and split shared expenses
-- Track contributions, balances, and settlements
-- Set budgets and receive budget alerts
-- Analyze spending through charts and summaries
-- Use Generative AI for intelligent expense analysis and categorization
-- Upload bills or receipts and extract relevant information
-- Manage recurring expenses
-- Receive reminders and notifications
+- **Expenses:** add, edit, delete with undo, search and filter
+- **Recurring expenses:** daily, weekly, monthly or yearly, with pause and cancel
+- **Groups:** create a group and invite people with a link or code
+- **Splitting:** equal, exact amounts, percentages or parts
+- **Balances:** see who owes whom and settle up
+- **Budgets:** set limits and get alerts
+- **Insights:** charts of your spending by category and over time
+- **Bill scanning:** take a photo of a bill, check the details and save
+- **AI:** category suggestions and an assistant that answers questions about your spending
+- **Notifications** for groups, budgets and recurring expenses
 
----
+## Built with
 
-## ✨ Key Features
+| Part | Technology |
+|---|---|
+| App and website | React Native, Expo, TypeScript |
+| Server | Python 3.12, FastAPI, SQLAlchemy |
+| Database | PostgreSQL 16 |
+| AI and bill reading | scikit-learn, Groq, OCR.space, Tesseract |
+| Hosting | Vercel (website), Render (server), Supabase (database) |
 
-### 👤 Personal Expense Tracking
+## Folders
 
-- Add, edit, delete, and view expenses
-- Categorize expenses
-- Maintain expense history
-- Analyze personal spending patterns
+| Folder | What is in it |
+|---|---|
+| `mobile/` | The app and website |
+| `backend/` | The server, database migrations and server tests |
+| `ml/` | The category model and its training data |
+| `evals/` | Test sets and reports for the AI features |
+| `packages/api-client/` | TypeScript types made from the server's API |
+| `docs/` | Requirements, user stories and other documents |
 
-### 👥 Group Expense Splitting
+## Run it on your computer
 
-- Create and manage expense groups
-- Add or remove group members
-- Record shared expenses
-- Split expenses between group members
-- Track individual contributions
-- Calculate who owes whom
-- Track settlements
+You need Git, Python 3.12, Node.js 22 and Docker (or your own PostgreSQL 16). The commands are for PowerShell.
 
-### 💰 Budget Management
+### 1. Get the code
 
-- Create budgets for different categories
-- Set weekly or monthly budget limits
-- Monitor spending against budgets
-- Receive alerts when approaching or exceeding limits
+```powershell
+git clone https://github.com/Dodiya612/smart_expense_splitter_tracker_simplify.git
+cd smart_expense_splitter_tracker_simplify
+```
 
-### 📊 Analytics & Insights
+### 2. Start the server
 
-- Spending summaries
-- Expense breakdowns
-- Charts and visualizations
-- Spending pattern analysis
+```powershell
+cd backend
+docker compose up -d
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+$env:PYTHONPATH = ".."
+python -m alembic upgrade head
+python -m uvicorn app.main:app --reload --port 8000
+```
 
-### 🤖 Generative AI
+Open http://localhost:8000/api/v1/docs to see the API.
 
-GenAI will be used to provide intelligent features such as:
+The settings are in `backend/.env`. To use the AI features, add your own `GROQ_API_KEY` and `OCR_SPACE_API_KEY` there. Values in square brackets are placeholders: replace them, or leave them empty if you do not need that feature. Never commit this file.
 
-- Expense categorization
-- Spending analysis
-- Personalized expense summaries
-- Spending insights and suggestions
-- Natural-language interaction with expense information
+### 3. Start the app
 
-### 🧾 Bill & Receipt Processing
+Open a second window in the project folder.
 
-Users will be able to upload bills or receipts and extract relevant
-information such as:
+```powershell
+cd mobile
+npm install
+npm run web
+```
 
-- Merchant
-- Amount
-- Date
-- Items
-- Expense category
+The website opens at http://localhost:8081. For a phone, use `npm start` and scan the code with Expo Go.
 
-### 🔔 Notifications
+## Run the tests
 
-The system is planned to provide notifications for:
+Server (in `backend`, with the virtual environment on):
 
-- Pending payments
-- Budget thresholds
-- Recurring expenses
-- Other relevant expense-related events
+```powershell
+pip install pytest pytest-asyncio hypothesis
+python -m pytest
+```
 
----
+App (in `mobile`):
 
-## 🎯 Project Goals
+```powershell
+npm test
+```
 
-The main goals of the project are:
+## Documents
 
-1. Simplify personal expense tracking.
-2. Make group expense splitting easier and more transparent.
-3. Help users understand their spending habits.
-4. Reduce manual expense entry where possible.
-5. Provide intelligent spending insights using GenAI.
-6. Provide a secure, accurate, and user-friendly expense management system.
+- [User stories](docs/G28_user_stories.md)
+- [Requirements](docs/Requirements_FR_NFR_DR.md)
+- [How shares and balances are calculated](ledger.md)
+- [Deployment](docs/DEPLOYMENT.md)
+- [Backups](docs/BACKUP_AND_RESTORE.md)
+- [Security review](docs/security/SECURITY_REVIEW.md)
+- [How to contribute](Contributing.md)
 
----
-
-## 🏗️ Project Scope
-
-The project covers the following major areas:
-
-| Area | Description |
-|------|-------------|
-| Authentication | User registration, login, and session management |
-| Expense Tracking | Recording and managing personal expenses |
-| Categorization | Organizing expenses into appropriate categories |
-| Group Management | Creating groups and managing members |
-| Expense Splitting | Splitting shared expenses and tracking balances |
-| Budgeting | Managing budgets and budget alerts |
-| Analytics | Spending analysis, charts, and summaries |
-| GenAI | Intelligent expense analysis and assistance |
-| Bill Processing | Extracting information from bills and receipts |
-| Recurring Expenses | Automatically handling recurring expenses |
-| Notifications | Reminders and expense-related alerts |
-
----
-
-## 📋 Requirements
-
-The project requirements include:
-
-### Functional Requirements
-
-- User Registration
-- User Login & Session Management
-- All-in-One Expense Tracking
-- Data Analysis & Visualization
-- Group Expense Splitting
-- AI Advisor
-- Customer Support
-- Reminders & Notifications
-- Parental Mode
-- Budgeting & Alerts
-- Recurring Expense Automation
-- Bill/Receipt Scanning & Data Extraction
-- Group Management
-- Family/Household Expense Management
-- System Administration
-
-### Non-Functional Requirements
-
-The system will consider:
-
-- Usability
-- Performance
-- Security
-- Reliability
-- Maintainability
-- Scalability
-- Availability
-- Data Privacy
-- Accuracy
-- Compatibility
-
-### Domain Requirements
-
-The system will enforce important rules including:
-
-- Expenses must have valid positive amounts.
-- Expenses should have appropriate categories.
-- The total of shares in a split expense must correspond to the expense total.
-- Only authorized group members can participate in group expenses.
-- Users must have appropriate permissions to modify or delete expenses.
-- Group balances and settlements must be accurately maintained.
-- Budget calculations and financial calculations must be accurate.
-- Financial information must only be accessible to authorized users.
-
----
-
-## 🚧 Development Status
-
-**Current Status: Initial Setup**
-
-### Completed
-
-- [x] Project idea finalized
-- [x] Initial requirements documented
-- [x] Stakeholders identified
-- [x] Functional requirements identified
-- [x] Non-functional requirements identified
-- [x] Domain requirements identified
-- [x] Elicitation techniques documented
-- [x] Requirements conflicts identified and resolved
-- [x] Initial activity diagram created
-- [x] GitHub repository created
-- [x] Group members added as collaborators
-
-### In Progress / Upcoming
-
-- [ ] Finalize technology stack
-- [ ] Finalize system architecture
-- [ ] Design database
-- [ ] Set up project structure
-- [ ] Implement authentication
-- [ ] Implement personal expense tracking
-- [ ] Implement group expense splitting
-- [ ] Implement budgeting
-- [ ] Implement analytics
-- [ ] Integrate GenAI features
-- [ ] Implement bill/receipt processing
-- [ ] Implement notifications
-- [ ] Testing
-- [ ] Deployment
-
----
-
-## 👨‍💻 Team Members
+## Team
 
 | Name | GitHub |
-|------|--------|
+|---|---|
 | Jay Sandipbhai Vaghela | [@202401237](https://github.com/202401237) |
 | Vishva Pradipbhai Vatalia | [@Vishva1240](https://github.com/Vishva1240) |
 | Ved Manilal Bhoraniya | [@VEd-b4](https://github.com/VEd-b4) |
@@ -228,271 +122,3 @@ The system will enforce important rules including:
 | Harshul Girishbhai Parikh | [@Parikh-Harshul](https://github.com/Parikh-Harshul) |
 | Vishwa Dilipbhai Patel | [@VishwaPatel07](https://github.com/VishwaPatel07) |
 | Riya Praxep Soni | [@RiyaSoni-20](https://github.com/RiyaSoni-20) |
-
----
-
-## 💾 Backups and restore drill
-
-Nightly encrypted database backups (14-day retention) and the restore drill are described in
-[docs/BACKUP_AND_RESTORE.md](docs/BACKUP_AND_RESTORE.md).
-
----
-
-## 🤝 Development Workflow
-
-To keep development organized, contributors should work on separate
-branches rather than directly modifying the main branch.
-
-## 🚀 Contributing
-
-New to Git/GitHub? See [Contributing.md](Contributing.md) for the
-complete step-by-step guide.
-
-Basic workflow:
-
-# Smart Expense Splitter & Tracker
-
-> A smart expense management application for tracking personal expenses,
-> splitting group expenses, managing budgets, and gaining intelligent
-> spending insights using Generative AI.
-
-## 📌 About the Project
-
-Managing personal and shared expenses can become difficult when multiple
-people are involved. Tracking who paid, who owes whom, personal spending,
-budgets, and recurring expenses can become time-consuming.
-
-**Smart Expense Splitter & Tracker** aims to bring these activities into
-a single platform.
-
-The system is designed to help users:
-
-- Track and categorize personal expenses
-- Create groups and split shared expenses
-- Track contributions, balances, and settlements
-- Set budgets and receive budget alerts
-- Analyze spending through charts and summaries
-- Use Generative AI for intelligent expense analysis and categorization
-- Upload bills or receipts and extract relevant information
-- Manage recurring expenses
-- Receive reminders and notifications
-
----
-
-## ✨ Key Features
-
-### 👤 Personal Expense Tracking
-
-- Add, edit, delete, and view expenses
-- Categorize expenses
-- Maintain expense history
-- Analyze personal spending patterns
-
-### 👥 Group Expense Splitting
-
-- Create and manage expense groups
-- Add or remove group members
-- Record shared expenses
-- Split expenses between group members
-- Track individual contributions
-- Calculate who owes whom
-- Track settlements
-
-### 💰 Budget Management
-
-- Create budgets for different categories
-- Set weekly or monthly budget limits
-- Monitor spending against budgets
-- Receive alerts when approaching or exceeding limits
-
-### 📊 Analytics & Insights
-
-- Spending summaries
-- Expense breakdowns
-- Charts and visualizations
-- Spending pattern analysis
-
-### 🤖 Generative AI
-
-GenAI will be used to provide intelligent features such as:
-
-- Expense categorization
-- Spending analysis
-- Personalized expense summaries
-- Spending insights and suggestions
-- Natural-language interaction with expense information
-
-### 🧾 Bill & Receipt Processing
-
-Users will be able to upload bills or receipts and extract relevant
-information such as:
-
-- Merchant
-- Amount
-- Date
-- Items
-- Expense category
-
-### 🔔 Notifications
-
-The system is planned to provide notifications for:
-
-- Pending payments
-- Budget thresholds
-- Recurring expenses
-- Other relevant expense-related events
-
----
-
-## 🎯 Project Goals
-
-The main goals of the project are:
-
-1. Simplify personal expense tracking.
-2. Make group expense splitting easier and more transparent.
-3. Help users understand their spending habits.
-4. Reduce manual expense entry where possible.
-5. Provide intelligent spending insights using GenAI.
-6. Provide a secure, accurate, and user-friendly expense management system.
-
----
-
-## 🏗️ Project Scope
-
-The project covers the following major areas:
-
-| Area | Description |
-|------|-------------|
-| Authentication | User registration, login, and session management |
-| Expense Tracking | Recording and managing personal expenses |
-| Categorization | Organizing expenses into appropriate categories |
-| Group Management | Creating groups and managing members |
-| Expense Splitting | Splitting shared expenses and tracking balances |
-| Budgeting | Managing budgets and budget alerts |
-| Analytics | Spending analysis, charts, and summaries |
-| GenAI | Intelligent expense analysis and assistance |
-| Bill Processing | Extracting information from bills and receipts |
-| Recurring Expenses | Automatically handling recurring expenses |
-| Notifications | Reminders and expense-related alerts |
-
----
-
-## 📋 Requirements
-
-The project requirements include:
-
-### Functional Requirements
-
-- User Registration
-- User Login & Session Management
-- All-in-One Expense Tracking
-- Data Analysis & Visualization
-- Group Expense Splitting
-- AI Advisor
-- Customer Support
-- Reminders & Notifications
-- Parental Mode
-- Budgeting & Alerts
-- Recurring Expense Automation
-- Bill/Receipt Scanning & Data Extraction
-- Group Management
-- Family/Household Expense Management
-- System Administration
-
-### Non-Functional Requirements
-
-The system will consider:
-
-- Usability
-- Performance
-- Security
-- Reliability
-- Maintainability
-- Scalability
-- Availability
-- Data Privacy
-- Accuracy
-- Compatibility
-
-### Domain Requirements
-
-The system will enforce important rules including:
-
-- Expenses must have valid positive amounts.
-- Expenses should have appropriate categories.
-- The total of shares in a split expense must correspond to the expense total.
-- Only authorized group members can participate in group expenses.
-- Users must have appropriate permissions to modify or delete expenses.
-- Group balances and settlements must be accurately maintained.
-- Budget calculations and financial calculations must be accurate.
-- Financial information must only be accessible to authorized users.
-
----
-
-## 🚧 Development Status
-
-**Current Status: Initial Setup**
-
-### Completed
-
-- [x] Project idea finalized
-- [x] Initial requirements documented
-- [x] Stakeholders identified
-- [x] Functional requirements identified
-- [x] Non-functional requirements identified
-- [x] Domain requirements identified
-- [x] Elicitation techniques documented
-- [x] Requirements conflicts identified and resolved
-- [x] Initial activity diagram created
-- [x] GitHub repository created
-- [x] Group members added as collaborators
-
-### In Progress / Upcoming
-
-- [ ] Finalize technology stack
-- [ ] Finalize system architecture
-- [ ] Design database
-- [ ] Set up project structure
-- [ ] Implement authentication
-- [ ] Implement personal expense tracking
-- [ ] Implement group expense splitting
-- [ ] Implement budgeting
-- [ ] Implement analytics
-- [ ] Integrate GenAI features
-- [ ] Implement bill/receipt processing
-- [ ] Implement notifications
-- [ ] Testing
-- [ ] Deployment
-
----
-
-## 👨‍💻 Team Members
-
-| Name | GitHub |
-|------|--------|
-| Jay Sandipbhai Vaghela | [@202401237](https://github.com/202401237) |
-| Vishva Pradipbhai Vatalia | [@Vishva1240](https://github.com/Vishva1240) |
-| Ved Manilal Bhoraniya | [@VEd-b4](https://github.com/VEd-b4) |
-| Yagnik Hareshkumar Arvadiya | [@202401252yagnik](https://github.com/202401252yagnik) |
-| Vivek Ravibhai Dodiya | [@Dodiya612](https://github.com/Dodiya612) |
-| Parthiv Panchal | [@202401259](https://github.com/202401259) |
-| Aryan Dineshbhai Panara | [@Aryan99099](https://github.com/Aryan99099) |
-| Harshul Girishbhai Parikh | [@Parikh-Harshul](https://github.com/Parikh-Harshul) |
-| Vishwa Dilipbhai Patel | [@VishwaPatel07](https://github.com/VishwaPatel07) |
-| Riya Praxep Soni | [@RiyaSoni-20](https://github.com/RiyaSoni-20) |
-
----
-
-## 🤝 Development Workflow
-
-To keep development organized, contributors should work on separate
-branches rather than directly modifying the main branch.
-
-## 🚀 Contributing
-
-New to Git/GitHub? See [Contributing.md](Contributing.md) for the
-complete step-by-step guide.
-
-Basic workflow:
-
-Clone → Pull latest main → Create branch → Work → Commit → Push → Pull Request → Review → Merge
