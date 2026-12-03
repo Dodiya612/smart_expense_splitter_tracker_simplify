@@ -1,9 +1,10 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Href, router } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
-import { AppCard } from '@/components/ui/AppCard';
 import { AppText } from '@/components/ui/AppText';
+import { Button } from '@/components/ui/Button';
+import { CategoryIcon } from '@/features/expenses/components/CategoryIcon';
+import { useIsWideLayout } from '@/hooks/useIsWideLayout';
 import { useTheme } from '@/theme';
 import { CATEGORIES, PAYMENT_MODE_LABELS } from '@/features/expenses/types';
 import type { Expense } from '@/features/expenses/types';
@@ -15,6 +16,7 @@ export interface RecentExpensesCardProps {
 
 export function RecentExpensesCard({ expenses }: RecentExpensesCardProps) {
   const theme = useTheme();
+  const isWide = useIsWideLayout();
 
   const handleAddPress = () => {
     router.push('/add-expense' as Href);
@@ -34,211 +36,173 @@ export function RecentExpensesCard({ expenses }: RecentExpensesCardProps) {
   };
 
   const displayExpenses = expenses.slice(0, 3);
+  const divider = { borderBottomColor: theme.colors.border, borderBottomWidth: 1 };
 
   return (
-    <AppCard style={{ gap: theme.spacing.sm }}>
-      {/* ── Card Header ────────────────────────────────────────── */}
-      <View style={styles.cardHeader}>
-        <View style={[styles.titleRow, { gap: theme.spacing.xs }]}>
-          <Ionicons name="receipt-outline" size={18} color={theme.colors.primary} />
-          <AppText variant="bodyStrong" color="textPrimary">
-            Recent expenses
-          </AppText>
-        </View>
-
-        <View style={[styles.titleRow, { gap: theme.spacing.xs }]}>
-          <Pressable
+    <View style={[styles.container, { gap: theme.spacing.sm }]}>
+      {/* ── Section header ─────────────────────────────────────── */}
+      <View style={[styles.headerRow, { gap: theme.spacing.sm }]}>
+        <AppText variant="section" color="textSecondary" accessibilityRole="header">
+          Recent expenses
+        </AppText>
+        <View style={[styles.actions, { gap: theme.spacing.sm }]}>
+          <Button
+            label="See all"
+            variant="secondary"
             accessibilityRole="link"
             accessibilityLabel="See all expenses"
             accessibilityHint="Opens your full expense history"
             onPress={handleSeeAllPress}
-            style={({ pressed }) => [
-              styles.addActionButton,
-              {
-                paddingHorizontal: theme.spacing.sm,
-                minHeight: theme.minTouchTarget,
-              },
-              pressed && { opacity: 0.75 },
-            ]}
-          >
-            <AppText variant="caption" color="info">
-              See all
-            </AppText>
-          </Pressable>
-          <Pressable
-            accessibilityRole="button"
+          />
+          <Button
+            label="Add"
+            icon="add"
+            variant="outline"
             accessibilityLabel="Add expense"
             accessibilityHint="Navigates to the Add Expense modal"
             onPress={handleAddPress}
-            style={({ pressed }) => [
-              styles.addActionButton,
-              {
-                backgroundColor: theme.colors.surfaceMuted,
-                borderRadius: theme.radii.sm,
-                paddingHorizontal: theme.spacing.sm,
-                paddingVertical: theme.spacing.xs,
-                minHeight: theme.minTouchTarget,
-              },
-              pressed && { opacity: 0.75 },
-            ]}
-          >
-            <AppText variant="caption" color="textPrimary">
-              + Add
-            </AppText>
-          </Pressable>
+          />
         </View>
       </View>
 
-      {/* ── Expenses List (latest from the API) ───────────── */}
+      {/* ── Desktop table header ───────────────────────────────── */}
+      {isWide ? (
+        <View
+          style={[styles.row, divider, { paddingVertical: theme.spacing.sm, gap: theme.spacing.lg }]}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants">
+          {['Description', 'Category', 'Date', 'Paid with'].map((h, i) => (
+            <AppText key={h} variant="section" color="textSecondary" style={COLUMN_STYLES[i]}>
+              {h}
+            </AppText>
+          ))}
+          <AppText variant="section" color="textSecondary" style={[styles.colAmount, styles.alignRight]}>
+            Amount
+          </AppText>
+        </View>
+      ) : null}
+
+      {/* ── Expenses (latest from the API) ─────────────────────── */}
       <View style={styles.listContainer}>
         {displayExpenses.map((expense, index) => {
           const category = CATEGORIES.find((c) => c.id === expense.categoryId);
-          const palette = category ? theme.categoryPalette[category.paletteIndex] : null;
           const { amount: formattedAmount, shareOf } = recentExpenseAmounts(expense);
           const isLast = index === displayExpenses.length - 1;
+          const title = expense.notes || category?.label || 'Expense';
+          const paidWith = PAYMENT_MODE_LABELS[expense.paymentMode] || expense.paymentMode;
 
           return (
             <Pressable
               key={expense.id}
               accessibilityRole="button"
-              accessibilityLabel={`${expense.notes || category?.label || 'Expense'}, ${formattedAmount}${shareOf ? `, ${shareOf.toLowerCase()},` : ''} on ${expense.date}`}
+              accessibilityLabel={`${title}, ${formattedAmount}${shareOf ? `, ${shareOf.toLowerCase()},` : ''} on ${expense.date}`}
               accessibilityHint="Opens the expense details"
               onPress={() => handleExpensePress(expense)}
               style={({ pressed }) => [
-                styles.itemRow,
+                styles.row,
+                isLast ? null : divider,
                 {
-                  paddingVertical: theme.spacing.sm,
-                  borderBottomColor: theme.colors.border,
-                  borderBottomWidth: isLast ? 0 : 1,
+                  paddingVertical: theme.spacing.md,
+                  gap: isWide ? theme.spacing.lg : theme.spacing.md,
                   minHeight: theme.minTouchTarget,
                 },
-                pressed && { opacity: 0.75 },
-              ]}
-            >
-              <View style={[styles.itemLeft, { gap: 6 }]}>
-                {/* Category chip + Title */}
-                <View style={[styles.categoryAndTitle, { gap: 6 }]}>
-                  {category && palette && (
-                    <View
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor: palette.soft,
-                          borderRadius: theme.radii.pill,
-                          paddingHorizontal: theme.spacing.xs + 2,
-                          paddingVertical: 2,
-                        },
-                      ]}
-                    >
-                      <AppText
-                        variant="caption"
-                        style={{ color: palette.fill, fontFamily: theme.fontFamily.semibold }}
-                      >
-                        {category.label}
-                      </AppText>
-                    </View>
-                  )}
-
-                  <AppText
-                    variant="bodyStrong"
-                    color="textPrimary"
-                    numberOfLines={1}
-                    style={styles.itemTitle}
-                  >
-                    {expense.notes || category?.label || 'Expense'}
+                pressed && { backgroundColor: theme.colors.actionSoft },
+              ]}>
+              {isWide ? (
+                <>
+                  <View style={[styles.colDescription, styles.inline, { gap: theme.spacing.md }]}>
+                    <CategoryIcon categoryId={category?.id} size={32} />
+                    <AppText variant="body" color="textPrimary" numberOfLines={1} style={styles.shrink}>
+                      {title}
+                    </AppText>
+                  </View>
+                  <AppText variant="small" color="textSecondary" numberOfLines={1} style={styles.colCategory}>
+                    {category?.label ?? '—'}
                   </AppText>
-                </View>
-
-                {/* Date & payment mode */}
-                <View style={styles.metaRow}>
-                  <AppText variant="caption" color="textSecondary">
+                  <AppText variant="small" color="textSecondary" style={styles.colDate}>
                     {expense.date}
                   </AppText>
-                  <AppText variant="caption" color="textSecondary">
-                    {'·'}
+                  <AppText variant="small" color="textSecondary" style={styles.colPaid}>
+                    {expense.isRecurring ? `${paidWith} · Recurring` : paidWith}
                   </AppText>
-                  <AppText variant="caption" color="textSecondary">
-                    {PAYMENT_MODE_LABELS[expense.paymentMode] || expense.paymentMode}
-                  </AppText>
-                  {expense.isRecurring && (
-                    <>
+                  <View style={[styles.colAmount, styles.alignEnd]}>
+                    <AppText variant="money" color="textPrimary">
+                      {formattedAmount}
+                    </AppText>
+                    {shareOf ? (
                       <AppText variant="caption" color="textSecondary">
-                        {'·'}
+                        {shareOf}
                       </AppText>
-                      <AppText variant="caption" color="info">
-                        Recurring
+                    ) : null}
+                  </View>
+                </>
+              ) : (
+                <>
+                  <CategoryIcon categoryId={category?.id} />
+                  <View style={[styles.shrink, { gap: 2 }]}>
+                    <AppText variant="body" color="textPrimary" numberOfLines={1}>
+                      {title}
+                    </AppText>
+                    <AppText variant="caption" color="textSecondary" numberOfLines={1}>
+                      {[category?.label, expense.date, paidWith, expense.isRecurring ? 'Recurring' : null]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </AppText>
+                    {shareOf ? (
+                      <AppText variant="caption" color="textSecondary">
+                        {shareOf}
                       </AppText>
-                    </>
-                  )}
-                </View>
-
-                {shareOf && (
-                  <AppText variant="caption" color="textSecondary">
-                    {shareOf}
+                    ) : null}
+                  </View>
+                  <AppText variant="money" color="textPrimary">
+                    {formattedAmount}
                   </AppText>
-                )}
-              </View>
-
-              {/* Amount */}
-              <View style={styles.itemRight}>
-                <AppText variant="money" color="textPrimary">
-                  {formattedAmount}
-                </AppText>
-              </View>
+                </>
+              )}
             </Pressable>
           );
         })}
       </View>
-    </AppCard>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  cardHeader: {
+  container: {
+    width: '100%',
+  },
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
-  titleRow: {
+  actions: {
     flexDirection: 'row',
-    alignItems: 'center',
-  },
-  addActionButton: {
-    justifyContent: 'center',
     alignItems: 'center',
   },
   listContainer: {
     width: '100%',
   },
-  itemRow: {
+  row: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     width: '100%',
   },
-  itemLeft: {
-    flex: 1,
-    paddingRight: 8,
-  },
-  categoryAndTitle: {
+  inline: {
     flexDirection: 'row',
     alignItems: 'center',
-    flexWrap: 'wrap',
   },
-  chip: {
-    alignSelf: 'flex-start',
-  },
-  itemTitle: {
+  shrink: {
+    flex: 1,
     flexShrink: 1,
   },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    flexWrap: 'wrap',
-  },
-  itemRight: {
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-  },
+  colDescription: { flex: 3 },
+  colCategory: { flex: 2 },
+  colDate: { flex: 1.4 },
+  colPaid: { flex: 1.4 },
+  colAmount: { flex: 1.6 },
+  alignRight: { textAlign: 'right' },
+  alignEnd: { alignItems: 'flex-end' },
 });
+
+const COLUMN_STYLES = [styles.colDescription, styles.colCategory, styles.colDate, styles.colPaid];

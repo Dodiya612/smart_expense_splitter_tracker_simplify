@@ -4,32 +4,36 @@
  *
  * Contrast rule (checked against WCAG AA, 4.5:1 for small text):
  *  - `text`  variants are dark enough for small text on white AND on `background`.
- *  - `fill`  variants are bright. Use for chart segments, icons, bars, badges.
- *            NEVER use `fill` colors for small text, and never put white text on them.
+ *  - `fill`  variants are for chart segments, icons, bars and badges.
  *  - `soft`  variants are tinted backgrounds for chips/badges. Pair with the `text` variant.
  */
 export const lightColors = {
-  background: '#F5F7FB',
-  surface: '#FFFFFF',
-  surfaceMuted: '#EEF2F8',
+  background: '#F1EFEC', // warm off-white: every screen
+  surface: '#FFFFFF', // reserved for inputs, search fields and selectable options
+  surfaceMuted: '#E2E1DF', // opaque equivalent of actionSoft on background (skeletons, chips, quiet fills)
 
-  border: '#E6EAF1', // decorative dividers and card edges only
-  borderStrong: '#818B9E', // input outlines and interactive edges (>= 3:1 on white and on background)
+  border: '#E2DED8', // divider: separators and row borders
+  borderStrong: '#9A958D', // input outlines and interactive edges (>= 3:1 on white)
 
-  textPrimary: '#172B4D',
-  textSecondary: '#5B667A',
+  textPrimary: '#2E3239',
+  textSecondary: '#5A5F68',
   textOnPrimary: '#FFFFFF',
 
-  primary: '#172B4D',
-  primaryPressed: '#0F1E38',
+  primary: '#3A3F47', // charcoal: primary buttons and outlines
+  primaryPressed: '#2A2E34',
+
+  actionSoft: 'rgba(58, 63, 71, 0.08)', // soft (secondary) action backgrounds
+  actionSoftPressed: 'rgba(58, 63, 71, 0.14)',
+  selected: '#E3DFD8', // selected navigation items and tabs
 
   // Financial status. Always pair color with a sign, label or icon (never color alone).
-  positive: { text: '#0E7A5A', fill: '#20B486', soft: '#E3F6EF' }, // you're owed / under budget
-  negative: { text: '#B83232', fill: '#F07878', soft: '#FDEBEA' }, // you owe / over budget
-  warning: { text: '#A85A00', fill: '#FF9B42', soft: '#FFF0E0' }, // near budget limit
-  info: { text: '#2A5BD7', fill: '#4F86F7', soft: '#E8EFFE' },
+  positive: { text: '#067647', fill: '#067647', soft: '#E1ECE4' }, // you're owed / under budget
+  negative: { text: '#B42318', fill: '#B42318', soft: '#F4E1DD' }, // you owe / over budget
+  warning: { text: '#B54708', fill: '#B54708', soft: '#F5E6D9' }, // near budget limit
+  // No separate accent: informational emphasis uses the charcoal primary.
+  info: { text: '#3A3F47', fill: '#3A3F47', soft: '#E3DFD8' },
 
-  overlay: 'rgba(23, 43, 77, 0.4)',
+  overlay: 'rgba(46, 50, 57, 0.4)',
 } as const;
 
 export type ColorTokens = typeof lightColors;
@@ -40,13 +44,13 @@ export type ColorTokens = typeof lightColors;
  * Every chart segment must also be identifiable by label and amount, not by color alone.
  */
 export const categoryPalette = [
-  { fill: '#FF9B42', soft: '#FFF0E0' }, // orange
-  { fill: '#4F86F7', soft: '#E8EFFE' }, // blue
-  { fill: '#20B486', soft: '#E3F6EF' }, // green
-  { fill: '#F07878', soft: '#FDEBEA' }, // coral
-  { fill: '#8B6CF0', soft: '#F0ECFE' }, // violet
-  { fill: '#2BB5C9', soft: '#E2F5F8' }, // teal
-  { fill: '#EC6FA6', soft: '#FDEAF3' }, // pink
-  { fill: '#E3B341', soft: '#FBF3DC' }, // amber
-  { fill: '#8A94A6', soft: '#EEF1F6' }, // slate (use for "Other")
+  { fill: '#B07A3F', soft: '#F0E6DA' }, // ochre
+  { fill: '#4F6D8C', soft: '#E2E7EC' }, // slate blue
+  { fill: '#5B8A6E', soft: '#E3ECE5' }, // sage
+  { fill: '#B0604F', soft: '#F2E3DF' }, // terracotta
+  { fill: '#7A6A9A', soft: '#E9E5EF' }, // muted violet
+  { fill: '#4D8A8F', soft: '#E0EBEB' }, // teal grey
+  { fill: '#A65F7E', soft: '#F1E3E9' }, // dusty rose
+  { fill: '#A8913F', soft: '#F0EBD9' }, // olive gold
+  { fill: '#8A857D', soft: '#E9E6E1' }, // warm grey (use for "Other")
 ] as const;

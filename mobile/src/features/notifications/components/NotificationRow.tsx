@@ -50,14 +50,12 @@ export function NotificationRow({ item, onPress }: NotificationRowProps) {
         styles.row,
         {
           minHeight: theme.minTouchTarget,
-          padding: theme.spacing.md,
+          paddingVertical: theme.spacing.md,
           gap: theme.spacing.md,
-          borderRadius: theme.radii.lg,
-          borderColor: theme.colors.border,
-          backgroundColor: item.isRead ? theme.colors.surfaceMuted : theme.colors.surface,
+          borderBottomColor: theme.colors.border,
+          backgroundColor: 'transparent',
         },
-        !item.isRead && theme.shadows.card,
-        pressed && styles.pressed,
+        pressed && { backgroundColor: theme.colors.actionSoft },
       ]}>
       <View
         style={[
@@ -66,7 +64,7 @@ export function NotificationRow({ item, onPress }: NotificationRowProps) {
             width: theme.minTouchTarget,
             height: theme.minTouchTarget,
             borderRadius: theme.radii.pill,
-            backgroundColor: item.isRead ? theme.colors.surface : theme.colors.info.soft,
+            backgroundColor: item.isRead ? 'transparent' : theme.colors.info.soft,
           },
         ]}>
         <Ionicons
@@ -104,8 +102,7 @@ export function NotificationRow({ item, onPress }: NotificationRowProps) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'flex-start', borderWidth: 1 },
-  pressed: { opacity: 0.7 },
+  row: { flexDirection: 'row', alignItems: 'flex-start', borderBottomWidth: 1 },
   icon: { alignItems: 'center', justifyContent: 'center' },
   text: { flex: 1, gap: 2 },
   titleRow: { flexDirection: 'row', alignItems: 'center' },

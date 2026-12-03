@@ -154,7 +154,7 @@ export function ExpenseFormScreen({
             paddingHorizontal: theme.spacing.lg,
             paddingBottom: theme.spacing.md,
             borderBottomColor: theme.colors.border,
-            backgroundColor: theme.colors.surface,
+            backgroundColor: theme.colors.background,
           },
         ]}
       >
@@ -165,8 +165,13 @@ export function ExpenseFormScreen({
           onPress={handleCancel}
           style={({ pressed }) => [
             styles.cancelBtn,
-            { minHeight: theme.minTouchTarget, minWidth: theme.minTouchTarget },
-            pressed && styles.pressed,
+            {
+              minHeight: theme.minTouchTarget,
+              minWidth: theme.minTouchTarget,
+              borderRadius: theme.radii.pill,
+              paddingHorizontal: theme.spacing.lg,
+              backgroundColor: pressed ? theme.colors.actionSoftPressed : theme.colors.actionSoft,
+            },
           ]}
         >
           <AppText variant="body" color="textPrimary">
@@ -217,7 +222,7 @@ export function ExpenseFormScreen({
         {!isEditMode && !billDraft && onScanBill ? (
           <Button
             label="Scan a bill"
-            variant="outline"
+            variant="secondary"
             fullWidth
             disabled={isLoading}
             onPress={onScanBill}
@@ -265,7 +270,6 @@ export function ExpenseFormScreen({
           <View style={styles.chipRow}>
             {CATEGORIES.map((cat) => {
               const isSelected = values.categoryId === cat.id;
-              const palette = theme.categoryPalette[cat.paletteIndex];
               return (
                 <Pressable
                   key={cat.id}
@@ -277,16 +281,16 @@ export function ExpenseFormScreen({
                   style={({ pressed }) => [
                     styles.chip,
                     {
-                      borderRadius: theme.radii.sm,
+                      borderRadius: theme.radii.pill,
                       paddingVertical: theme.spacing.xs,
                       paddingHorizontal: theme.spacing.md,
                       minHeight: theme.minTouchTarget,
                       backgroundColor: isSelected
-                        ? palette.soft
-                        : theme.colors.surfaceMuted,
-                      borderWidth: isSelected ? 1.5 : 1,
+                        ? theme.colors.primary
+                        : theme.colors.surface,
+                      borderWidth: 1,
                       borderColor: isSelected
-                        ? palette.fill
+                        ? theme.colors.primary
                         : theme.colors.border,
                       opacity: pressed ? 0.7 : 1,
                     },
@@ -296,8 +300,8 @@ export function ExpenseFormScreen({
                     variant="caption"
                     style={{
                       color: isSelected
-                        ? palette.fill
-                        : theme.colors.textSecondary,
+                        ? theme.colors.textOnPrimary
+                        : theme.colors.textPrimary,
                       fontFamily: isSelected
                         ? theme.fontFamily.semibold
                         : theme.fontFamily.regular,
@@ -342,16 +346,16 @@ export function ExpenseFormScreen({
                   style={({ pressed }) => [
                     styles.chip,
                     {
-                      borderRadius: theme.radii.sm,
+                      borderRadius: theme.radii.pill,
                       paddingVertical: theme.spacing.xs,
                       paddingHorizontal: theme.spacing.md,
                       minHeight: theme.minTouchTarget,
                       backgroundColor: isSelected
-                        ? theme.colors.info.soft
-                        : theme.colors.surfaceMuted,
-                      borderWidth: isSelected ? 1.5 : 1,
+                        ? theme.colors.primary
+                        : theme.colors.surface,
+                      borderWidth: 1,
                       borderColor: isSelected
-                        ? theme.colors.info.fill
+                        ? theme.colors.primary
                         : theme.colors.border,
                       opacity: pressed ? 0.7 : 1,
                     },
@@ -361,8 +365,8 @@ export function ExpenseFormScreen({
                     variant="caption"
                     style={{
                       color: isSelected
-                        ? theme.colors.info.text
-                        : theme.colors.textSecondary,
+                        ? theme.colors.textOnPrimary
+                        : theme.colors.textPrimary,
                       fontFamily: isSelected
                         ? theme.fontFamily.semibold
                         : theme.fontFamily.regular,
@@ -425,7 +429,7 @@ export function ExpenseFormScreen({
             style={[
               styles.repeatBox,
               {
-                backgroundColor: theme.colors.surface,
+                backgroundColor: 'transparent',
                 borderColor: theme.colors.border,
                 borderRadius: theme.radii.md,
                 padding: theme.spacing.md,
@@ -606,7 +610,7 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     justifyContent: 'center',
-    alignItems: 'flex-start',
+    alignItems: 'center',
   },
   headerRight: {
     // Mirror cancelBtn width so title stays centred

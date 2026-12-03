@@ -41,7 +41,7 @@ export function LeaveGroupWarning(props: LeaveGroupWarningProps) {
           style={[
             styles.sheet,
             {
-              backgroundColor: theme.colors.surface,
+              backgroundColor: theme.colors.background,
               borderRadius: theme.radii.xl,
               padding: theme.spacing.xl,
               paddingBottom: Math.max(theme.spacing.xl, insets.bottom + theme.spacing.lg),
@@ -61,7 +61,7 @@ export function LeaveGroupWarning(props: LeaveGroupWarningProps) {
           <View style={{ gap: theme.spacing.sm, marginTop: theme.spacing.sm }}>
             <Button label="Settle up first" fullWidth disabled={isLeaving} onPress={onSettleUp} />
             <Button label="Leave anyway" variant="destructive" fullWidth loading={isLeaving} onPress={onLeaveAnyway} />
-            <Button label="Cancel" variant="outline" fullWidth disabled={isLeaving} onPress={onCancel} />
+            <Button label="Cancel" variant="secondary" fullWidth disabled={isLeaving} onPress={onCancel} />
           </View>
         </View>
       </View>

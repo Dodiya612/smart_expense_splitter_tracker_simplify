@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AppText } from '@/components/ui/AppText';
+import { useIsWideLayout } from '@/hooks/useIsWideLayout';
 import { useTheme } from '@/theme';
 import { formatPaiseToInr } from '../utils/dashboardSummary';
 
@@ -13,31 +14,39 @@ export interface ThisMonthHeaderProps {
 
 export function ThisMonthHeader({ monthLabel, totalSpentPaise, trailing }: ThisMonthHeaderProps) {
   const theme = useTheme();
+  const isWide = useIsWideLayout();
   const formattedTotal = formatPaiseToInr(totalSpentPaise);
 
   return (
     <View
       accessibilityRole="header"
       accessibilityLabel={`Monthly summary for ${monthLabel}. Total spending is ${formattedTotal}`}
-      style={[styles.container, { gap: theme.spacing.xs }]}
+      style={[styles.container, { gap: isWide ? theme.spacing.xxl : theme.spacing.xl }]}
     >
-      <View style={styles.titleRow}>
-        <AppText variant="title" color="textPrimary">
-          This Month
-        </AppText>
-        <View style={[styles.trailingRow, { gap: theme.spacing.sm }]}>
-          <AppText variant="small" color="textSecondary">
-            {monthLabel}
+      {/* Mobile: brand + actions. Desktop: screen title + month + actions. */}
+      <View style={[styles.titleRow, { gap: theme.spacing.sm }]}>
+        {isWide ? (
+          <View>
+            <AppText variant="title" color="textPrimary">
+              Home
+            </AppText>
+            <AppText variant="caption" color="textSecondary">
+              {monthLabel}
+            </AppText>
+          </View>
+        ) : (
+          <AppText variant="section" color="textPrimary" style={styles.brand}>
+            Coinscious
           </AppText>
-          {trailing}
-        </View>
+        )}
+        <View style={[styles.trailingRow, { gap: theme.spacing.sm }]}>{trailing}</View>
       </View>
 
-      <View style={[styles.amountContainer, { marginTop: theme.spacing.xs }]}>
-        <AppText variant="caption" color="textSecondary">
-          Total tracked spending
+      <View style={[styles.amountContainer, { gap: theme.spacing.xs }]}>
+        <AppText variant="section" color="textSecondary">
+          {`Spent in ${monthLabel}`}
         </AppText>
-        <AppText variant="moneyLarge" color="textPrimary" style={styles.moneyLarge}>
+        <AppText variant="moneyLarge" color="textPrimary" numberOfLines={1} adjustsFontSizeToFit>
           {formattedTotal}
         </AppText>
       </View>
@@ -51,19 +60,18 @@ const styles = StyleSheet.create({
   },
   titleRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
     flexWrap: 'wrap',
-    gap: 8,
+  },
+  brand: {
+    letterSpacing: 2,
   },
   trailingRow: {
     flexDirection: 'row',
     alignItems: 'center',
   },
   amountContainer: {
-    gap: 2,
-  },
-  moneyLarge: {
-    letterSpacing: -0.5,
+    width: '100%',
   },
 });

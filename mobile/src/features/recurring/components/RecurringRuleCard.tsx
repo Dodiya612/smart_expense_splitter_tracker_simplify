@@ -51,7 +51,7 @@ export function RecurringRuleCard({ rule, busy, locked, onAction }: RecurringRul
       style={[
         styles.card,
         {
-          backgroundColor: theme.colors.surface,
+          backgroundColor: 'transparent',
           borderColor: theme.colors.border,
           borderRadius: theme.radii.lg,
           padding: theme.spacing.lg,

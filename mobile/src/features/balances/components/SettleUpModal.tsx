@@ -146,7 +146,7 @@ export function SettleUpModal({
           style={[
             styles.sheet,
             {
-              backgroundColor: theme.colors.surface,
+              backgroundColor: theme.colors.background,
               borderTopLeftRadius: theme.radii.xl,
               borderTopRightRadius: theme.radii.xl,
               paddingBottom: Math.max(insets.bottom, theme.spacing.lg),

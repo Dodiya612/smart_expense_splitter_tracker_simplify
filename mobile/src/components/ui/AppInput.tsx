@@ -58,10 +58,10 @@ export const AppInput = React.forwardRef<TextInput, AppInputProps>(function AppI
   let borderWidth = 1;
   if (error) {
     borderColor = theme.colors.negative.text;
-    borderWidth = 1.5;
+    borderWidth = 2;
   } else if (isFocused) {
     borderColor = theme.colors.primary;
-    borderWidth = 1.5;
+    borderWidth = 2;
   }
 
   const iosLabel = error ? `${label}, error: ${error}` : label;
@@ -78,9 +78,10 @@ export const AppInput = React.forwardRef<TextInput, AppInputProps>(function AppI
           styles.wrapper,
           {
             backgroundColor: disabled ? theme.colors.surfaceMuted : theme.colors.surface,
-            borderColor,
-            borderWidth,
-            borderRadius: theme.radii.md,
+            borderBottomColor: borderColor,
+            borderBottomWidth: borderWidth,
+            borderTopLeftRadius: theme.radii.input,
+            borderTopRightRadius: theme.radii.input,
             minHeight: theme.minTouchTarget,
             paddingHorizontal: theme.spacing.md,
           },

@@ -1,8 +1,8 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { AppCard } from '@/components/ui/AppCard';
+import { router, type Href } from 'expo-router';
 import { AppText } from '@/components/ui/AppText';
+import { Button } from '@/components/ui/Button';
 import { useTheme } from '@/theme';
 import type { BalanceSummary } from '../types';
 import { formatPaiseToInr } from '../utils/dashboardSummary';
@@ -23,102 +23,89 @@ export function BalancePreviewCard({ balances }: BalancePreviewCardProps) {
     : `Balances overview.${balances.isProvisional ? ' Provisional figures:' : ''} You are owed ${formattedOwed}, you owe ${formattedOwe}.`;
 
   return (
-    <AppCard
-      accessibilityRole="summary"
-      accessibilityLabel={a11yLabel}
-      style={{ gap: theme.spacing.sm }}
-    >
-      {/* ── Card Header ────────────────────────────────────────── */}
-      <View style={styles.cardHeader}>
-        <View style={[styles.titleRow, { gap: theme.spacing.xs }]}>
-          <Ionicons name="people-outline" size={18} color={theme.colors.primary} />
-          <AppText variant="bodyStrong" color="textPrimary">
-            Balances
+    <View style={[styles.container, { gap: theme.spacing.md }]}>
+      {/* ── Section header ─────────────────────────────────────── */}
+      <View style={[styles.headerRow, { gap: theme.spacing.sm }]}>
+        <View style={[styles.titleRow, { gap: theme.spacing.sm }]}>
+          <AppText variant="section" color="textSecondary" accessibilityRole="header">
+            Group balances
           </AppText>
           {balances.isProvisional ? (
-          <View
-            style={[
-              styles.badge,
-              {
-                backgroundColor: theme.colors.surfaceMuted,
-                borderRadius: theme.radii.sm,
-                borderColor: theme.colors.border,
-                paddingHorizontal: theme.spacing.xs + 2,
-                paddingVertical: 2,
-              },
-            ]}
-          >
-            <AppText variant="caption" color="textSecondary">
-              Provisional
-            </AppText>
-          </View>
+            <View
+              style={[
+                styles.badge,
+                {
+                  backgroundColor: theme.colors.surfaceMuted,
+                  borderRadius: theme.radii.pill,
+                  paddingHorizontal: theme.spacing.sm,
+                  paddingVertical: 2,
+                },
+              ]}>
+              <AppText variant="caption" color="textSecondary">
+                Provisional
+              </AppText>
+            </View>
           ) : null}
         </View>
+        <Button
+          label="View groups"
+          variant="secondary"
+          accessibilityHint="Opens your groups"
+          onPress={() => router.push('/(tabs)/groups' as Href)}
+        />
       </View>
 
-      {/* ── Balances Content ──────────────────────────────────── */}
-      {hasZeroBalances ? (
-        <View style={[styles.emptyContainer, { paddingVertical: theme.spacing.xs }]}>
+      {/* ── Figures ───────────────────────────────────────────── */}
+      <View accessible accessibilityRole="summary" accessibilityLabel={a11yLabel}>
+        {hasZeroBalances ? (
           <AppText variant="small" color="textSecondary">
             No balances to show yet.
           </AppText>
-        </View>
-      ) : (
-        <View style={[styles.balanceGrid, { gap: theme.spacing.sm }]}>
-          {/* You are owed tile */}
+        ) : (
           <View
             style={[
-              styles.balanceTile,
-              {
-                backgroundColor: theme.colors.positive.soft,
-                borderRadius: theme.radii.md,
-                padding: theme.spacing.sm,
-              },
-            ]}
-          >
-            <AppText variant="caption" color="positive">
-              You are owed
-            </AppText>
-            <AppText variant="money" color="positive" numberOfLines={1}>
-              {formattedOwed}
-            </AppText>
+              styles.balanceGrid,
+              { borderTopColor: theme.colors.border, borderBottomColor: theme.colors.border },
+            ]}>
+            <View style={[styles.balanceCell, { paddingVertical: theme.spacing.lg, gap: theme.spacing.xs }]}>
+              <AppText variant="caption" color="textSecondary">
+                {"You're owed"}
+              </AppText>
+              <AppText variant="heading" color="positive" numberOfLines={1} adjustsFontSizeToFit style={styles.figure}>
+                {formattedOwed}
+              </AppText>
+            </View>
+            <View style={[styles.divider, { backgroundColor: theme.colors.border, marginVertical: theme.spacing.md }]} />
+            <View
+              style={[
+                styles.balanceCell,
+                { paddingVertical: theme.spacing.lg, paddingLeft: theme.spacing.lg, gap: theme.spacing.xs },
+              ]}>
+              <AppText variant="caption" color="textSecondary">
+                You owe
+              </AppText>
+              <AppText variant="heading" color="negative" numberOfLines={1} adjustsFontSizeToFit style={styles.figure}>
+                {formattedOwe}
+              </AppText>
+            </View>
           </View>
-
-          {/* You owe tile */}
-          <View
-            style={[
-              styles.balanceTile,
-              {
-                backgroundColor: theme.colors.negative.soft,
-                borderRadius: theme.radii.md,
-                padding: theme.spacing.sm,
-              },
-            ]}
-          >
-            <AppText variant="caption" color="negative">
-              You owe
-            </AppText>
-            <AppText variant="money" color="negative" numberOfLines={1}>
-              {formattedOwe}
-            </AppText>
-          </View>
-        </View>
-      )}
-
-      {/* ── Card Footer ────────────────────────────────────────── */}
-      <View style={styles.cardFooter}>
-        <AppText variant="caption" color="textSecondary">
-          {balances.isProvisional
-            ? 'Provisional figures · they update once all group expenses are loaded'
-            : 'Across all your groups, from the ledger'}
-        </AppText>
+        )}
       </View>
-    </AppCard>
+
+      <AppText variant="caption" color="textSecondary">
+        {balances.isProvisional
+          ? 'Provisional figures · they update once all group expenses are loaded'
+          : 'Across all your groups, from the ledger'}
+      </AppText>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  cardHeader: {
+  container: {
+    width: '100%',
+  },
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -127,24 +114,24 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flexWrap: 'wrap',
+    flexShrink: 1,
   },
   badge: {
-    borderWidth: 1,
+    alignSelf: 'center',
   },
   balanceGrid: {
     flexDirection: 'row',
     alignItems: 'stretch',
-    flexWrap: 'wrap',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
   },
-  balanceTile: {
+  balanceCell: {
     flex: 1,
-    minWidth: 120,
-    gap: 4,
   },
-  emptyContainer: {
-    alignItems: 'flex-start',
+  divider: {
+    width: 1,
   },
-  cardFooter: {
-    marginTop: 2,
+  figure: {
+    fontVariant: ['tabular-nums'],
   },
 });

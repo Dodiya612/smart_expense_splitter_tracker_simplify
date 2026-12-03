@@ -4,6 +4,7 @@ import React from 'react';
 import { Pressable, StyleSheet } from 'react-native';
 import { Href, router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { AppText } from '@/components/ui/AppText';
 import { useTheme } from '@/theme';
 
 export function AssistantButton() {
@@ -18,20 +19,21 @@ export function AssistantButton() {
       style={({ pressed }) => [
         styles.button,
         {
-          width: theme.minTouchTarget,
-          height: theme.minTouchTarget,
+          minHeight: theme.minTouchTarget,
           borderRadius: theme.radii.pill,
-          backgroundColor: theme.colors.surface,
-          borderColor: theme.colors.border,
+          paddingHorizontal: theme.spacing.lg,
+          gap: theme.spacing.xs,
+          backgroundColor: pressed ? theme.colors.actionSoftPressed : theme.colors.actionSoft,
         },
-        pressed && styles.pressed,
       ]}>
-      <Ionicons name="sparkles-outline" size={22} color={theme.colors.textPrimary} />
+      <Ionicons name="sparkles-outline" size={18} color={theme.colors.textPrimary} />
+      <AppText variant="bodyStrong" color="textPrimary">
+        Ask AI
+      </AppText>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  button: { alignItems: 'center', justifyContent: 'center', borderWidth: 1 },
-  pressed: { opacity: 0.6 },
+  button: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
 });

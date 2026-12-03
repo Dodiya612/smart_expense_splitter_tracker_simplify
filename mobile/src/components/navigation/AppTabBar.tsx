@@ -53,7 +53,7 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
           style={[
             styles.capsule,
             {
-              backgroundColor: isFocused ? theme.colors.info.soft : 'transparent',
+              backgroundColor: isFocused ? theme.colors.selected : 'transparent',
               borderRadius: theme.radii.pill,
               paddingHorizontal: theme.spacing.xs,
               paddingVertical: theme.spacing.xs,
@@ -94,9 +94,8 @@ export function AppTabBar({ state, navigation }: BottomTabBarProps) {
       <View
         style={[
           styles.bar,
-          theme.shadows.floating,
           {
-            backgroundColor: theme.colors.surface,
+            backgroundColor: theme.colors.background,
             borderRadius: theme.radii.pill,
             borderColor: theme.colors.border,
             borderWidth: 1,

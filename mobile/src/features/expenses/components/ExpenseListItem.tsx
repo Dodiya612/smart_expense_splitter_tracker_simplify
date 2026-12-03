@@ -115,12 +115,10 @@ export function ExpenseListItem({
       style={[
         styles.row,
         {
-          backgroundColor: theme.colors.surface,
-          borderColor: theme.colors.border,
-          borderRadius: theme.radii.lg,
-          padding: theme.spacing.md,
+          backgroundColor: 'transparent',
+          borderBottomColor: theme.colors.border,
+          paddingVertical: theme.spacing.md,
           gap: theme.spacing.sm,
-          ...theme.shadows.card,
         },
       ]}
       accessibilityRole="none"
@@ -148,17 +146,17 @@ export function ExpenseListItem({
           style={({ pressed }) => [
             styles.actionBtn,
             {
-              backgroundColor: theme.colors.surfaceMuted,
-              borderColor: theme.colors.border,
-              borderRadius: theme.radii.sm,
-              paddingVertical: theme.spacing.xs,
-              paddingHorizontal: theme.spacing.md,
+              backgroundColor: theme.colors.actionSoft,
+              borderColor: 'transparent',
+              borderRadius: theme.radii.pill,
+              paddingVertical: theme.spacing.sm,
+              paddingHorizontal: theme.spacing.xl,
               minHeight: theme.minTouchTarget,
             },
             pressed && styles.pressed,
           ]}
         >
-          <AppText variant="caption" color="textPrimary">
+          <AppText variant="bodyStrong" color="textPrimary">
             Edit
           </AppText>
         </Pressable>
@@ -172,15 +170,15 @@ export function ExpenseListItem({
             {
               backgroundColor: theme.colors.negative.soft,
               borderColor: theme.colors.negative.text,
-              borderRadius: theme.radii.sm,
-              paddingVertical: theme.spacing.xs,
-              paddingHorizontal: theme.spacing.md,
+              borderRadius: theme.radii.pill,
+              paddingVertical: theme.spacing.sm,
+              paddingHorizontal: theme.spacing.xl,
               minHeight: theme.minTouchTarget,
             },
             pressed && styles.pressed,
           ]}
         >
-          <AppText variant="caption" color="negative">
+          <AppText variant="bodyStrong" color="negative">
             Delete
           </AppText>
         </Pressable>
@@ -191,7 +189,7 @@ export function ExpenseListItem({
 
 const styles = StyleSheet.create({
   row: {
-    borderWidth: 1,
+    borderBottomWidth: 1,
   },
   topRow: {
     flexDirection: 'row',

@@ -75,7 +75,7 @@ export function ConfirmDialog({
           style={[
             styles.sheet,
             {
-              backgroundColor: theme.colors.surface,
+              backgroundColor: theme.colors.background,
               borderRadius: theme.radii.xl,
               padding: theme.spacing.xl,
               paddingBottom: Math.max(theme.spacing.xl, insets.bottom + theme.spacing.lg),
@@ -106,7 +106,7 @@ export function ConfirmDialog({
             />
             <Button
               label={cancelLabel}
-              variant="outline"
+              variant="secondary"
               fullWidth
               disabled={isLoading}
               onPress={onCancel}

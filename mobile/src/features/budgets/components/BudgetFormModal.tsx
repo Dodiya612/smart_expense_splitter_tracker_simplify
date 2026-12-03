@@ -128,7 +128,7 @@ export function BudgetFormModal({
           style={[
             styles.modalContent,
             {
-              backgroundColor: theme.colors.surface,
+              backgroundColor: theme.colors.background,
               borderRadius: theme.radii.lg,
               padding: theme.spacing.lg,
               gap: theme.spacing.md,
@@ -363,7 +363,7 @@ export function BudgetFormModal({
               <View style={styles.flex1}>
                 <Button
                   label="Cancel"
-                  variant="outline"
+                  variant="secondary"
                   onPress={onClose}
                   disabled={isSubmitting}
                   accessibilityLabel="Cancel budget form"
